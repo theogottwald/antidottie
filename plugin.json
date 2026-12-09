@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "antidottie",
+  "displayName": "AntiDottie",
+  "version": "1.2.6",
+  "description": "Local AI Project Manager, 512K Compaction Limit Context Monitor, Multi-Wave Agent Swarm Orchestrator & Antigravity Task Supervisor with non-interrupting Autocompact, configurable local port, and optional Cloud Fallback.",
+  "author": {
+    "name": "Theo Gottwald · SindByte Software",
+    "email": "info@it-berater.org",
+    "url": "https://smart-ai-robot.com/"
+  },
+  "homepage": "https://smart-ai-robot.com/en/software/antidottie/",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "antidottie",
+    "project-manager",
+    "supervisor",
+    "autocompact",
+    "context-monitor",
+    "agent-swarm",
+    "local-llm"
+  ],
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check AntiDottie model status and active Antigravity tasks",
+    "List my Antigravity tasks and summarize context usage against the 512K compaction limit",
+    "Use AntiDottie to supervise running tasks or run a multi-wave Agent Swarm"
+  ]
+}

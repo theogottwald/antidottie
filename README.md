@@ -1,0 +1,61 @@
+# AntiDottie (`v1.2.6`)
+
+**AntiDottie** is a 100% self-contained, Pure-Node Antigravity plugin combining a **Local AI Project Manager**, a **512K Compaction Limit Context Monitor**, a **Non-Interrupting Autocompact Supervisor**, a **Multi-Wave Agent Swarm Orchestrator**, and **23 MCP Tools**.
+
+- **Zero external dependencies:** Uses only Node.js built-ins (no Python runtime, no `.venv`, no `npm install` required for the plugin).
+- **Local-first & privacy-preserving:** Connects strictly to your local OpenAI-compatible endpoint (default `http://127.0.0.1:8080/v1` — Basalt, LM Studio, Ollama, llama-server, vLLM) unless you explicitly configure and enable the optional Cloud Fallback. Stays `DISABLED` when offline. No telemetry or unsolicited background uploads.
+
+---
+
+## Key Features
+
+1. **Antigravity Sidebar & Side-Pane Supervisor UI (`sidecars/antidottie`)**
+   - Live **512K Compaction Limit / 1.05M Native Window Context Card** for the active conversation, including output tokens, utilization percentage, remaining headroom, and non-interrupting **Compact Now / Queue Compaction** (automatically waits for idle and resumes afterwards).
+   - **Per-Task & Global Supervision:** Toggle `Watch`, `Keep running` (auto-continue until finished), `Autocompact`, `Ask on stop`, and `Spawn Advisor` (launches a separate Gemini Advisor task that reads the transcript and coordinates via `ag_send_message`).
+   - **Local-AI Completion Audit & Sidebar Cleanup (`v1.2.3+` / `v1.2.6`):** Native sidebar sort order (`☰ Like Sidebar` with pinned chats on top), `#shortId` + 1-line response preview on duplicate chat titles, **Local-AI Goal-vs-Transcript Verification** (`🔍 Verify with local AI`) before 1-click bulk **Archive / Delete**, and in-DOM confirmation dialogs.
+   - **Bilingual (`EN` / `DE`) & Offline Tooltips (`v1.2.4+`):** Every control includes concise offline tooltips plus direct `?` anchor links into the illustrated online handbook.
+2. **Multi-Wave Agent Swarm Orchestrator**
+   - Break a complex goal into disjoint parallel Gemini worker tasks (`1..8` per wave, `1..10` waves), wait for completion, collect results back into a Main Coordinator Task, and optionally auto-archive finished worker chats.
+3. **Local LLM Runner & Interactive Project Board**
+   - Run local prompts or workspace tasks via Port 8080 (or configured port) and track projects/tasks locally in `projects.json` + `PROJECTS.md`.
+4. **23 MCP Tools (`antidottie`) + Companion Skill (`antidottie`)**
+   - Model & Board: `local_model_status`, `ask_local_model`, `run_local_task`, `pm_ask`, `pm_list_projects`, `pm_create_project`, `pm_list_tasks`, `pm_add_task`, `pm_update_task`, `pm_complete_task`, `pm_delete_task`, `pm_summary`.
+   - Antigravity Supervisor & Swarm: `ag_list_tasks`, `ag_supervise_task`, `ag_compact_task`, `ag_ask_task`, `ag_spawn_advisor`, `ag_start_task`, `ag_send_message`, `ag_supervisor_events`, `ag_swarm_start`, `ag_swarm_status`, `ag_swarm_stop`.
+
+---
+
+## Requirements
+
+- **Google Antigravity** (App / CLI / IDE)
+- **Node.js 18+** (built-in modules only)
+- Optional: A local OpenAI-compatible server on `http://127.0.0.1:8080/v1` (or custom host/port configured in **⚙ Port / Cloud**)
+
+---
+
+## Installation
+
+```bash
+# Install from a local directory
+agy plugin install ./antigravity_plugin
+
+# Or install directly from a GitHub repository
+agy plugin install https://github.com/<owner>/antidottie
+```
+
+If you use the portable Windows distribution ZIP from smart-ai-robot.com, you can also double-click `install_antigravity_plugin.bat`.
+
+Data directory resolution order (shared identically by the sidecar UI and MCP server):
+1. `--data-dir <path>`
+2. `ANTIDOTTIE_DATA_DIR` (or `PM_DATA_DIR`) environment variable
+3. Local installer override (`sidecars/antidottie/runtime_config.json`, when present)
+4. Cross-platform default: `~/.gemini/antigravity/antidottie-data`
+
+---
+
+## Documentation, Support & License
+
+- **Product Page:** https://smart-ai-robot.com/en/software/antidottie/
+- **Illustrated Feature & Option Handbook (EN):** https://smart-ai-robot.com/en/software/antidottie/supervisor.html
+- **Handbuch & Funktions-Referenz (DE):** https://smart-ai-robot.com/ge/software/antidottie/supervisor.html
+- **Support / Contact:** Theo Gottwald · SindByte Software — `info@it-berater.org`
+- **License:** Freeware for personal/private use; commercial/team license required for business use. See [LICENSE](./LICENSE).
