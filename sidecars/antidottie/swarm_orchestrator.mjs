@@ -691,6 +691,24 @@ export function getSwarmById(swarmId) {
   return swarmState.swarms.find((x) => x.id === swarmId) || null;
 }
 
+export function rebindMainTask(oldTaskId, newTaskId, newTitle = '') {
+  const oldClean = String(oldTaskId || '').trim();
+  const newClean = String(newTaskId || '').trim();
+  if (!oldClean || !newClean || oldClean === newClean) return 0;
+  let updated = 0;
+  for (const sw of swarmState.swarms) {
+    if (sw.mainTaskId === oldClean) {
+      sw.previousMainTaskIds = [...new Set([...(Array.isArray(sw.previousMainTaskIds) ? sw.previousMainTaskIds : []), oldClean])];
+      sw.mainTaskId = newClean;
+      if (newTitle) sw.mainTaskTitle = newTitle;
+      sw.updatedAt = nowIso();
+      updated += 1;
+    }
+  }
+  if (updated > 0) saveSwarms();
+  return updated;
+}
+
 export function getSwarmsView() {
   const list = swarmState.swarms;
   return {

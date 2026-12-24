@@ -212,12 +212,15 @@ function toolDefs() {
     {
       name: 'ag_compact_task',
       description:
-        'Compact an Antigravity task safely without interrupting it: if running, queues /compact until it pauses and automatically sends a continue command once compaction completes.',
+        'Compact an Antigravity task safely without interrupting it: queues if running; performs Smart Checkpoint Rollover into a fresh continuation chat in the same project/model when idle (or arms an in-place ~512K native checkpoint guard when live /swarm workers or subagents are attached). Never sends literal "/compact" as plain chat text.',
       inputSchema: {
         type: 'object',
         properties: {
           task_id: { type: 'string' },
-          continue_after: { type: 'boolean', description: 'Automatically send a continue command after compaction finishes.' },
+          continue_after: { type: 'boolean', description: 'Automatically continue working after compaction finishes.' },
+          focus_instructions: { type: 'string', description: 'Optional focus note highlighting what to emphasize in the continuation checkpoint.' },
+          force_rollover: { type: 'boolean', description: 'Force Smart Checkpoint Rollover even if subagents/swarm bindings were detected.' },
+          archive_previous: { type: 'boolean', description: 'Archive the superseded chat after rollover (default follows supervisor setting).' },
         },
         required: ['task_id'],
         additionalProperties: false,
@@ -450,6 +453,9 @@ async function callTool(name, args) {
     return agClient.compactTask({
       task_id: String(args.task_id || ''),
       continue_after: args.continue_after,
+      focus_instructions: String(args.focus_instructions || ''),
+      force_rollover: Boolean(args.force_rollover),
+      archive_previous: args.archive_previous,
       source: 'mcp',
       dataDir,
     });

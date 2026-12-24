@@ -1,4 +1,6 @@
-# AntiDottie (`v1.2.6`)
+# AntiDottie (`v1.2.12`) — 100% Freeware for Google Antigravity
+
+> **Official Website:** [smart-ai-robot.com/en/software/antidottie/](https://smart-ai-robot.com/en/software/antidottie/) · **Handbook (EN):** [supervisor.html](https://smart-ai-robot.com/en/software/antidottie/supervisor.html) · **Handbuch (DE):** [supervisor.html](https://smart-ai-robot.com/ge/software/antidottie/supervisor.html) · **Developer:** [Theo Gottwald · SindByte Software](https://smart-ai-robot.com/) · **More Automation Tools:** [Smart Package Robot](https://www.smart-package.com/)
 
 **AntiDottie** is a 100% self-contained, Pure-Node Antigravity plugin combining a **Local AI Project Manager**, a **512K Compaction Limit Context Monitor**, a **Non-Interrupting Autocompact Supervisor**, a **Multi-Wave Agent Swarm Orchestrator**, and **23 MCP Tools**.
 
@@ -11,7 +13,7 @@
 
 1. **Antigravity Sidebar & Side-Pane Supervisor UI (`sidecars/antidottie`)**
    - Live **512K Compaction Limit / 1.05M Native Window Context Card** for the active conversation, including output tokens, utilization percentage, remaining headroom, and non-interrupting **Compact Now / Queue Compaction** (automatically waits for idle and resumes afterwards).
-   - **Per-Task & Global Supervision:** Toggle `Watch`, `Keep running` (auto-continue until finished), `Autocompact`, `Ask on stop`, and `Spawn Advisor` (launches a separate Gemini Advisor task that reads the transcript and coordinates via `ag_send_message`).
+   - **Per-Task & Global Supervision:** Toggle `Watch`, `Keep running` (auto-continue until finished), `Autocompact`, `Ask on stop`, `Spawn Advisor` (launches a separate Gemini Advisor task that reads the transcript and coordinates via `ag_send_message`), **Pre-Send User-Reply Check** (`Don’t post if I already replied`, enabled by default — waits until the task finishes working on your answer before re-checking), and **Auto-Archive Finished Advisors** (`v1.2.11`).
    - **Local-AI Completion Audit & Sidebar Cleanup (`v1.2.3+` / `v1.2.6`):** Native sidebar sort order (`☰ Like Sidebar` with pinned chats on top), `#shortId` + 1-line response preview on duplicate chat titles, **Local-AI Goal-vs-Transcript Verification** (`🔍 Verify with local AI`) before 1-click bulk **Archive / Delete**, and in-DOM confirmation dialogs.
    - **Bilingual (`EN` / `DE`) & Offline Tooltips (`v1.2.4+`):** Every control includes concise offline tooltips plus direct `?` anchor links into the illustrated online handbook.
 2. **Multi-Wave Agent Swarm Orchestrator**
@@ -38,8 +40,8 @@
 # Install from a local directory
 agy plugin install ./antigravity_plugin
 
-# Or install directly from a GitHub repository
-agy plugin install https://github.com/<owner>/antidottie
+# Or install directly from GitHub
+agy plugin install https://github.com/theogottwald/antidottie
 ```
 
 If you use the portable Windows distribution ZIP from smart-ai-robot.com, you can also double-click `install_antigravity_plugin.bat`.
@@ -58,4 +60,4 @@ Data directory resolution order (shared identically by the sidecar UI and MCP se
 - **Illustrated Feature & Option Handbook (EN):** https://smart-ai-robot.com/en/software/antidottie/supervisor.html
 - **Handbuch & Funktions-Referenz (DE):** https://smart-ai-robot.com/ge/software/antidottie/supervisor.html
 - **Support / Contact:** Theo Gottwald · SindByte Software — `info@it-berater.org`
-- **License:** Freeware for personal/private use; commercial/team license required for business use. See [LICENSE](./LICENSE).
+- **License:** **100% Freeware** — free and ad-free for personal, private, team, and commercial use. See [LICENSE](./LICENSE). *(Applies specifically to AntiDottie; other SindByte Software / Smart Package Robot products retain their own licenses.)*

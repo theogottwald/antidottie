@@ -90,5 +90,5 @@ export function readPluginVersion(pluginRoot = '') {
       if (parsed?.version) return String(parsed.version).trim();
     } catch {}
   }
-  return '1.2.6';
+  return '1.2.7';
 }

@@ -37,11 +37,17 @@ const DEFAULT_SETTINGS = {
   compactValue: 70,     // % or token threshold for autocompact
   compactCooldownSec: 300,
   continueAfterCompact: true, // automatically send continue after compaction if task was active
+  archiveAfterCompact: true,  // archive superseded chat after Smart Checkpoint Rollover
+  compactorEngine: 'gemini',  // 'gemini' (temporary Gemini compactor task + archive) | 'local' | 'auto'
+  compactorModel: 'pro',      // Gemini tier/model for temporary compactor tasks (Gemini only)
+  compactMaxRefineRounds: 2,  // max refinement/review rounds after initial proposal
   contextLimitMode: 'compaction', // 'compaction' (Antigravity 512K ceiling) | 'native' (full model window)
   advisorModel: 'pro',  // Gemini tier only: 'flash_lite' | 'flash' | 'pro'
   advisorCooldownSec: 600,
   maxAdvisorsPerTask: 2,
   autoWatchRunning: false,
+  deferIfUserReplied: true,
+  autoArchiveAdvisors: false,
   commCheckEnabled: false,
   commCheckIntervalSec: 600,
   globalInstructions: '',
@@ -61,6 +67,19 @@ let lastTickAt = null;
 let lastCommCheckAt = null;
 let lastCommCheckMs = 0;
 const manualReleaseUntil = new Map();
+const compactedRedirectMap = new Map();
+const compactInFlight = new Set();
+const activeTempCompactorIds = new Set();
+
+const COMPACTOR_TITLE_RE = /^(?:\[(?:AntiDottie\s+)?(?:Compactor|Komprimierer)\]|(?:AntiDottie\s+)?(?:Compactor|Komprimierer)(?:\s*(?:[:\-]|(?:Draft|Review|Refine|Proposer|Reviewer|Stage\s*\d+|Entwurf|Pr[üu]fung)\b)))/i;
+const isTempCompactor = (c) => {
+  const tags = [
+    ...(Array.isArray(c?.tags) ? c.tags : []),
+    ...(Array.isArray(c?.annotationTags) ? c.annotationTags : []),
+  ];
+  if (tags.includes('ad-compactor')) return true;
+  return COMPACTOR_TITLE_RE.test(String(c?.title || ''));
+};
 
 const nowIso = () => new Date().toISOString();
 const clip = (s, n) => {
@@ -159,11 +178,18 @@ function loadState() {
   };
   for (const [id, t] of Object.entries(state.tasks)) {
     if (!t || typeof t !== 'object') { delete state.tasks[id]; continue; }
+    if (t.compactUnsupported) {
+      t.compactUnsupported = false;
+      if (t.attentionKind === 'compact_unsupported') {
+        clearAttention(t);
+        if (t.status === 'attention') t.status = '';
+        t.note = '';
+      }
+    }
     if (t.needsAttention && (t.status === 'finished' || (!String(t.note || '').trim() && !String(t.attentionReason || '').trim() && !String(t.attentionAction || '').trim()))) {
       clearAttention(t);
     } else if (t.needsAttention && !String(t.attentionAction || '').trim()) {
-      const kind = t.compactUnsupported ? 'compact_unsupported' : 'blocked';
-      t.attentionKind = t.attentionKind || kind;
+      t.attentionKind = t.attentionKind || 'blocked';
       t.attentionReason = t.attentionReason || t.note || '';
       t.attentionAction = defaultAttentionAction(t.attentionKind);
     }
@@ -200,6 +226,9 @@ function superviseFields(t) {
         compactPending: Boolean(t.compactPending),
         compactResumeAfter: t.compactResumeAfter !== undefined ? Boolean(t.compactResumeAfter) : defResume,
         awaitingCompactResume: Boolean(t.awaitingCompactResume),
+        compactMode: t.compactMode || '',
+        compactedFromId: t.compactedFromId || '',
+        compactedToId: t.compactedToId || '',
         diagState: t.diagState || '',
         advisorId: t.advisorId || '',
         advisorIds: Array.isArray(t.advisorIds) ? t.advisorIds : (t.advisorId ? [t.advisorId] : []),
@@ -224,6 +253,7 @@ function superviseFields(t) {
         watch: false, keepAlive: false, autoCompact: false, askOnStop: false, spawnAdvisor: false,
         compactUnit: '', compactValue: null, compacts: 0, lastCompactAt: null,
         compactPending: false, compactResumeAfter: defResume, awaitingCompactResume: false,
+        compactMode: '', compactedFromId: '', compactedToId: '',
         diagState: '', advisorId: '', advisorIds: [], advisorTargetId: '', advisorModel: '', compactUnsupported: false, lastAdvisorAt: null, advisorsSpawned: 0,
         instructions: '', status: '', note: '', needsAttention: false, attentionKind: '', attentionReason: '', attentionAction: '', nudges: 0, lastNudgeAt: null, lastExcerpt: '', managed: false,
       };
@@ -233,17 +263,18 @@ const readCtx = (id) => ag.readContextUsage(id, { limitMode: state?.settings?.co
 
 export function getView(activeId = '', workspaceUris = []) {
   const avail = ag.bridgeAvailability();
-  const byId = new Map(listCache.items.map((c) => [c.id, c]));
-  const tasks = listCache.items.map((c, idx) => {
+  const visibleItems = listCache.items.filter((c) => !isTempCompactor(c));
+  const byId = new Map(visibleItems.map((c) => [c.id, c]));
+  const tasks = visibleItems.map((c, idx) => {
     const st = state.tasks[c.id];
     const fresh = st && st.lastRunState ? { runState: st.lastRunState, updateTime: st.lastUpdateTime || c.updateTime } : {};
     const dg = ag.digestTranscript(c.id);
     const effRunState = fresh.runState || c.runState;
     const isWaitingBg = Boolean(dg.hasActiveBgWork);
-    const isFinished = effRunState === 'idle' && !isWaitingBg && (
+    const isFinished = effRunState === 'idle' && !isWaitingBg && !dg.incomplete?.strong && (
       (st && st.status === 'finished') ||
       (!st && dg.verdict === 'finished') ||
-      (st && !st.needsAttention && st.status !== 'waiting' && st.status !== 'asks' && dg.verdict === 'finished')
+      (st && !st.needsAttention && !['waiting', 'asks', 'nudged', 'stopped', 'discussing'].includes(st.status) && dg.verdict === 'finished')
     );
     const sup = superviseFields(st);
     const rawAudit = state.audits?.[c.id];
@@ -263,9 +294,10 @@ export function getView(activeId = '', workspaceUris = []) {
       context: readCtx(c.id),
     };
   });
-  // supervised tasks that are not in the recent list (older / archived)
+  // supervised tasks that are not in the recent list (older / not yet pruned)
   for (const [id, t] of Object.entries(state.tasks)) {
     if (!byId.has(id)) {
+      if (t.status === 'missing') continue;
       tasks.push({
         id, title: t.title || id, summary: '', runState: t.lastRunState || 'unknown', updateTime: t.lastUpdateTime || null,
         createTime: null, projectId: '', parentId: '', tags: [], groupId: '', archived: false, pinned: false, starred: false,
@@ -402,6 +434,7 @@ function writeSnapshot() {
         askOnStop: t.askOnStop, spawnAdvisor: t.spawnAdvisor, diagState: t.diagState, advisorId: t.advisorId,
         compactUnit: t.compactUnit, compactValue: t.compactValue,
         compactPending: t.compactPending, compactResumeAfter: t.compactResumeAfter, awaitingCompactResume: t.awaitingCompactResume,
+        compactMode: t.compactMode || '', compactedFromId: t.compactedFromId || '', compactedToId: t.compactedToId || '',
         context: t.context ? {
           tokens: t.context.tokens, limit: t.context.limit, pct: t.context.pct,
           limitMode: t.context.limitMode, compactionLimit: t.context.compactionLimit, nativeLimit: t.context.nativeLimit,
@@ -438,11 +471,24 @@ export function updateSettings(patch = {}) {
   }
   if (patch.compactCooldownSec !== undefined) s.compactCooldownSec = num(patch.compactCooldownSec, 60, 7200, s.compactCooldownSec);
   if (typeof patch.continueAfterCompact === 'boolean') s.continueAfterCompact = patch.continueAfterCompact;
+  if (typeof patch.archiveAfterCompact === 'boolean') s.archiveAfterCompact = patch.archiveAfterCompact;
+  if (patch.compactorEngine === 'gemini' || patch.compactorEngine === 'local' || patch.compactorEngine === 'auto') {
+    s.compactorEngine = patch.compactorEngine;
+  }
+  if (patch.compactorModel !== undefined && ag.isAllowedAgModel(patch.compactorModel)) {
+    s.compactorModel = String(patch.compactorModel).trim();
+  }
+  if (patch.compactMaxRefineRounds !== undefined) {
+    s.compactMaxRefineRounds = num(patch.compactMaxRefineRounds, 1, 3, s.compactMaxRefineRounds);
+  }
   if (patch.contextLimitMode === 'compaction' || patch.contextLimitMode === 'native') s.contextLimitMode = patch.contextLimitMode;
   if (ag.isAllowedAgModel(patch.advisorModel)) s.advisorModel = String(patch.advisorModel).trim();
   if (patch.advisorCooldownSec !== undefined) s.advisorCooldownSec = num(patch.advisorCooldownSec, 60, 7200, s.advisorCooldownSec);
   if (patch.maxAdvisorsPerTask !== undefined) s.maxAdvisorsPerTask = num(patch.maxAdvisorsPerTask, 0, 10, s.maxAdvisorsPerTask);
   if (typeof patch.autoWatchRunning === 'boolean') s.autoWatchRunning = patch.autoWatchRunning;
+  if (typeof patch.deferIfUserReplied === 'boolean') s.deferIfUserReplied = patch.deferIfUserReplied;
+  const turnedOnAdvisorArchive = typeof patch.autoArchiveAdvisors === 'boolean' && patch.autoArchiveAdvisors && !s.autoArchiveAdvisors;
+  if (typeof patch.autoArchiveAdvisors === 'boolean') s.autoArchiveAdvisors = patch.autoArchiveAdvisors;
   if (typeof patch.commCheckEnabled === 'boolean') s.commCheckEnabled = patch.commCheckEnabled;
   if (patch.commCheckIntervalSec !== undefined) s.commCheckIntervalSec = num(patch.commCheckIntervalSec, 60, 3600, s.commCheckIntervalSec);
   if (typeof patch.globalInstructions === 'string') s.globalInstructions = patch.globalInstructions.slice(0, 4000);
@@ -453,6 +499,9 @@ export function updateSettings(patch = {}) {
   saveState();
   restartTimers();
   writeSnapshot();
+  if (turnedOnAdvisorArchive && s.enabled) {
+    setTimeout(() => { tick({ force: true }).catch(() => {}); }, 50);
+  }
   return state.settings;
 }
 
@@ -533,7 +582,7 @@ export function resetTask(id) {
   t.nudges = 0; t.sendFailures = 0; clearAttention(t); t.note = ''; t.judgedUpdateTime = null; t.status = '';
   t.diagState = ''; t.diagAskedUpdateTime = null; t.advisorForUpdateTime = null;
   t.advisorsSpawned = 0; t.advisorIds = []; t.compactUnsupported = false; t.lastCompactCheckpointIndex = null;
-  t.compactPending = false; t.awaitingCompactResume = false;
+  t.compactPending = false; t.awaitingCompactResume = false; t.compactMode = ''; t.compactFocusInstructions = ''; t.compactForceRollover = false;
   addEvent('reset', id, t.title, L('Zähler und Aufmerksamkeits-Flag zurückgesetzt.', 'Counter and attention flag reset.'));
   saveState(); writeSnapshot();
   return true;
@@ -552,6 +601,23 @@ export async function renameTask(id, title) {
   return { id, title: cleanTitle };
 }
 
+function isNotFoundError(err) {
+  const msg = String(err?.message || err || '');
+  return /\bHTTP\s*404\b|not_found|not found in any store|file does not exist/i.test(msg);
+}
+
+function purgeTaskState(id) {
+  listCache.items = listCache.items.filter((x) => x.id !== id);
+  if (state.tasks[id]) delete state.tasks[id];
+  if (state.audits?.[id]) delete state.audits[id];
+  manualReleaseUntil.delete(id);
+  for (const t of Object.values(state.tasks || {})) {
+    if (t && t.advisorId === id) {
+      t.advisorId = '';
+    }
+  }
+}
+
 export async function archiveTasks(ids = []) {
   const unique = [...new Set((ids || []).map((x) => String(x || '').trim()).filter((x) => UUID_RE.test(x)))];
   const archived = [];
@@ -559,14 +625,14 @@ export async function archiveTasks(ids = []) {
   for (const id of unique) {
     try {
       await ag.archiveConversation(id);
-      listCache.items = listCache.items.filter((x) => x.id !== id);
-      if (state.tasks[id]) delete state.tasks[id];
-      if (state.audits?.[id]) delete state.audits[id];
-      manualReleaseUntil.delete(id);
-      archived.push(id);
     } catch (err) {
-      failed.push({ id, error: String(err?.message || err) });
+      if (!isNotFoundError(err)) {
+        failed.push({ id, error: String(err?.message || err) });
+        continue;
+      }
     }
+    purgeTaskState(id);
+    archived.push(id);
   }
   if (archived.length) {
     addEvent('archive', archived[0], '', L(
@@ -585,14 +651,14 @@ export async function deleteTasks(ids = []) {
   for (const id of unique) {
     try {
       await ag.deleteConversation(id);
-      listCache.items = listCache.items.filter((x) => x.id !== id);
-      if (state.tasks[id]) delete state.tasks[id];
-      if (state.audits?.[id]) delete state.audits[id];
-      manualReleaseUntil.delete(id);
-      deleted.push(id);
     } catch (err) {
-      failed.push({ id, error: String(err?.message || err) });
+      if (!isNotFoundError(err)) {
+        failed.push({ id, error: String(err?.message || err) });
+        continue;
+      }
     }
+    purgeTaskState(id);
+    deleted.push(id);
   }
   if (deleted.length) {
     addEvent('delete', deleted[0], '', L(
@@ -627,9 +693,9 @@ export async function auditTasksWithLocalAi(ids = [], { source = 'ui', maxBatch 
   if (requested.length) {
     candidates = requested
       .map((id) => byId.get(id))
-      .filter((c) => c && !c.archived && c.runState !== 'running');
+      .filter((c) => c && !c.archived && !isTempCompactor(c) && c.runState !== 'running');
   } else {
-    const pool = listCache.items.filter((c) => c && !c.archived && !c.pinned && c.runState !== 'running');
+    const pool = listCache.items.filter((c) => c && !c.archived && !c.pinned && !isTempCompactor(c) && c.runState !== 'running');
     const needAudit = pool.filter((c) => {
       if (force) return true;
       const a = state.audits[c.id];
@@ -653,7 +719,19 @@ export async function auditTasksWithLocalAi(ids = [], { source = 'ui', maxBatch 
       const idx = cursor++;
       const c = candidates[idx];
       const dg = ag.digestTranscript(c.id);
-      const goal = ag.readOriginalGoal(c.id);
+      const goal = ag.readOriginalGoal(c.id, { maxChars: 500, stripEnvelope: true });
+      const rawFullLast = ag.resolveLastPlannerText(c.id, dg);
+      const incomplete = dg.lastTextTruncated
+        ? ag.detectIncompleteSignals(rawFullLast, {
+            checklistState: dg.checklistState,
+            checklistStepIndex: dg.checklistStepIndex,
+            lastHumanPromptStepIndex: dg.lastHumanPromptStepIndex,
+          })
+        : (dg.incomplete || ag.detectIncompleteSignals(rawFullLast, {
+            checklistState: dg.checklistState,
+            checklistStepIndex: dg.checklistStepIndex,
+            lastHumanPromptStepIndex: dg.lastHumanPromptStepIndex,
+          }));
 
       let verdict = 'unclear';
       let recommend = 'keep';
@@ -667,16 +745,18 @@ export async function auditTasksWithLocalAi(ids = [], { source = 'ui', maxBatch 
         recommend = 'continue';
         reason = L('Aktiver Timer oder Hintergrund-Task erkannt.', 'Active timer or background task detected.');
       } else {
+        const replyExcerpt = ag.clipHeadTail(rawFullLast, 2400, { headChars: 600, tailChars: 1750 });
         const userMsg = [
           `Title: ${clip(c.title, 180)}`,
           `RunState: ${c.runState}, DeterministicTranscriptVerdict: ${dg.verdict}, ActiveBgWork: ${Boolean(dg.hasActiveBgWork)}`,
           `OriginalUserGoal: ${goal || '(unknown)'}`,
-          `LastSteps:\n${(dg.lines || []).join('\n') || '(none)'}`,
-          `LastAgentReply: ${dg.lastText || '(none)'}`,
+          incomplete.openChecklistItems?.length ? `OpenChecklist: ${incomplete.openChecklistItems.slice(0, 5).map((x) => `[${x.status}] ${x.title}`).join('; ')}` : '',
+          `PriorSteps:\n${(dg.priorLines || []).slice(0, 4).join('\n') || '(none)'}`,
+          `LastAgentReply:\n${replyExcerpt || '(none)'}`,
           '',
           `Return ONLY JSON: {"verdict":"verified_done"|"incomplete"|"unclear","recommend":"archive"|"continue"|"keep","reason":"<max 140 chars in ${langKey === 'en' ? 'English' : 'German'}>"}`,
-          'Rules: Use verified_done ONLY if the original goal appears genuinely fulfilled with no open blockers, errors, or unanswered questions. Use incomplete if interrupted, errored, waiting, or unfinished.',
-        ].join('\n');
+          'Rules: Use verified_done ONLY if the original goal appears genuinely fulfilled with NO open blockers, errors, open checklist items, or "Next Push / Next Steps / Remaining / Next Targets" sections. An intermediate wave/milestone report listing next steps is incomplete.',
+        ].filter(Boolean).join('\n');
         try {
           const raw = await chatLocal(
             modelStatus,
@@ -697,6 +777,12 @@ export async function auditTasksWithLocalAi(ids = [], { source = 'ui', maxBatch 
       }
 
       if (dg.hasActiveBgWork || dg.hasActiveTimer) verdict = 'incomplete';
+      if (verdict === 'verified_done' && incomplete.strong) {
+        const sigText = incomplete.signals.slice(0, 2).map((x) => x.detail).join('; ');
+        verdict = 'incomplete';
+        recommend = 'continue';
+        reason = clip(L(`Noch offene Schritte erkannt: ${sigText}`, `Remaining work detected: ${sigText}`), 160);
+      }
       counts[verdict] += 1;
       if (verdict === 'verified_done' && !c.pinned && c.runState !== 'running') {
         verifiedIds.push(c.id);
@@ -749,6 +835,17 @@ export async function sendMessage(id, message, { source = 'ui', model = '' } = {
   const msg = String(message || '').trim();
   if (!msg) throw new Error(L('Nachricht ist leer.', 'Message is empty.'));
   if (source !== 'ui' && state.settings.mode !== 'steer') throw new Error(L('Modus „Nur beobachten“: Senden ist gesperrt.', 'Observe-only mode: sending messages is disabled.'));
+  // Never pass literal "/compact" through agentapi send-message (Antigravity only parses slash commands in the UI composer).
+  // Intercept and route directly through AntiDottie's Smart Compaction engine.
+  const slashCompact = msg.match(/^\/compact(?:\s+([\s\S]*))?$/i);
+  if (slashCompact) {
+    const focus = String(slashCompact[1] || '').trim();
+    return compactTask(id, {
+      source,
+      continueAfter: focus ? true : null,
+      focusInstructions: focus,
+    });
+  }
   const sendOpts = model && ag.isAllowedAgModel(model) ? { model: String(model).trim() } : {};
   const res = await ag.sendAsUser(id, safeMessage(msg), sendOpts);
   const t = state.tasks[id];
@@ -767,11 +864,14 @@ export function exceedsCompactLimit(task, ctxUsage) {
   return { exceeded, unit, value };
 }
 
-export function continueAfterCompactMessage(task) {
+export function continueAfterCompactMessage(task, focusInstructions = '') {
   const parts = [L(
     'Der Kontext wurde komprimiert. Bitte fahre nahtlos mit deiner aktuellen Aufgabe dort fort, wo du aufgehört hast.',
     'Context has been compacted. Please continue seamlessly with your current task where you left off.'
   )];
+  if (String(focusInstructions || '').trim()) {
+    parts.push(`${L('Fokus für die Fortsetzung', 'Continuation focus')}:\n${String(focusInstructions).trim()}`);
+  }
   if (task?.instructions?.trim()) parts.push(`${L('Vorgaben des Benutzers', 'User instructions')}:\n${task.instructions.trim()}`);
   if (state?.settings?.globalInstructions?.trim()) parts.push(`${L('Allgemeine Vorgaben', 'Global instructions')}:\n${state.settings.globalInstructions.trim()}`);
   return parts.join('\n\n');
@@ -785,17 +885,957 @@ export function shouldContinueAfterCompact(task, conv, explicitFlag = null) {
   if (!pref) return false;
   if (conv?.runState === 'running' || Boolean(task?.keepAlive)) return true;
   const digest = ag.digestTranscript(task?.id || conv?.id);
-  return digest.verdict !== 'finished';
+  return digest.verdict !== 'finished' || Boolean(digest.incomplete?.strong);
 }
 
-export async function compactTask(id, { source = 'ui', continueAfter = null } = {}) {
+export function nextRolloverTitle(rawTitle) {
+  const clean = String(rawTitle || '').trim() || 'Task';
+  const partMatch = clean.match(/^(.*?)\s*(?:\[Part\s+(\d+)\]|\(Part\s+(\d+)\)|\[Teil\s+(\d+)\]|\(Teil\s+(\d+)\))\s*$/i);
+  const nextNum = partMatch
+    ? (Number(partMatch[2] || partMatch[3] || partMatch[4] || partMatch[5] || 1) + 1)
+    : 2;
+  const base = (partMatch ? partMatch[1] : clean).trim();
+  const suffix = ` [Part ${nextNum}]`;
+  const maxBase = Math.max(20, 200 - suffix.length);
+  const trimmedBase = base.length > maxBase ? `${base.slice(0, maxBase - 1).trim()}…` : base;
+  return `${trimmedBase}${suffix}`;
+}
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function extractTaggedBlock(text, tagName) {
+  const raw = String(text || '');
+  const re = new RegExp(`<${tagName}>\\s*([\\s\\S]*?)\\s*<\\/${tagName}>`, 'i');
+  const m = raw.match(re);
+  return m ? m[1].trim() : '';
+}
+
+export function buildEvidenceDossier(id, conv, task, snap, ctxUsage, { chosenModel = '', focusInstructions = '' } = {}) {
+  const title = task?.title || conv?.title || id;
+  const rawProj = String(conv?.projectId || '').trim();
+  const effProject = rawProj && rawProj !== 'outside-of-project' ? rawProj : 'outside-of-project';
+  const effEnv = effProject !== 'outside-of-project' ? String(conv?.environmentId || '').trim() : '';
+  const effModel = chosenModel || ctxUsage?.model || snap?.latestModel || 'default';
+  const supMode = state?.settings?.mode === 'steer' ? 'steer' : 'observe';
+  const flags = [
+    task?.keepAlive ? 'keepAlive' : '',
+    task?.autoCompact ? 'autoCompact' : '',
+    task?.askOnStop ? 'askOnStop' : '',
+    task?.spawnAdvisor ? 'spawnAdvisor' : '',
+  ].filter(Boolean);
+
+  const parts = [
+    `# Ground-Truth Session Evidence Dossier`,
+    `- Task Title: ${title}`,
+    `- Original Conversation ID: ${id}`,
+    `- Project: ${effProject}${effEnv ? ` | Environment: ${effEnv}` : ''}`,
+    `- Model: ${effModel}`,
+    `- Supervision Mode: ${supMode}${flags.length ? ` | Flags: ${flags.join(', ')}` : ''}`,
+    `- Plan Mode Active: ${snap?.planModeActive ? 'YES' : 'NO'}`,
+    snap?.workingDirs?.length ? `- Working Folders: ${snap.workingDirs.join(', ')}` : '',
+    snap?.settingsChanges?.length ? `- Recorded Settings Changes: ${snap.settingsChanges.map((x) => `${x.name} (${x.detail})`).join('; ')}` : '',
+    focusInstructions ? `- Compaction Focus: ${focusInstructions}` : '',
+    '',
+    `## Original Goal`,
+    snap?.originalGoal || '(see recent user requests)',
+  ];
+
+  if (snap?.recentUserPrompts?.length) {
+    parts.push('', '## Chronological User Requests');
+    snap.recentUserPrompts.forEach((p, i) => parts.push(`${i + 1}. ${p}`));
+  }
+  if (snap?.checklistState?.length) {
+    parts.push('', '## Live Checklist State');
+    for (const st of snap.checklistState) {
+      parts.push(`- [${st.status}] ${st.title}`);
+    }
+  }
+  if (snap?.editedFiles?.length) {
+    parts.push('', '## Edited / Created Files');
+    for (const f of snap.editedFiles) parts.push(`- ${f}`);
+  }
+  if (snap?.touchedFiles?.length) {
+    parts.push('', '## Referenced / Read Files');
+    for (const f of snap.touchedFiles.slice(-15)) parts.push(`- ${f}`);
+  }
+  if (snap?.keyCommands?.length) {
+    parts.push('', '## Recent Shell Commands & Results');
+    for (const c of snap.keyCommands) {
+      const codeStr = c.exitCode !== null && c.exitCode !== undefined ? ` [exit ${c.exitCode}]` : '';
+      const cwdStr = c.cwd ? ` (cwd: ${c.cwd})` : '';
+      const errStr = c.errorSnippet ? ` -> ERROR: ${c.errorSnippet}` : '';
+      parts.push(`- \`${c.command}\`${cwdStr}${codeStr}${errStr}`);
+    }
+  }
+  if (snap?.openErrors?.length) {
+    parts.push('', '## Recent / Open Errors');
+    for (const e of snap.openErrors) parts.push(`- ${e}`);
+  }
+  if (snap?.artifactExcerpts?.length) {
+    parts.push('', '## Artifact Excerpts');
+    for (const a of snap.artifactExcerpts) {
+      parts.push(`### ${a.name} (${a.uri})`, a.excerpt);
+    }
+  }
+  if (snap?.scratchFiles?.length) {
+    parts.push('', `## Scratch Files (${snap.scratchDirUri})`, snap.scratchFiles.join(', '));
+  }
+  if (snap?.latestCheckpointSummary) {
+    parts.push('', '## Prior Compaction Summary', clip(snap.latestCheckpointSummary, 2500));
+  }
+  if (snap?.recentAgentResponses?.length) {
+    parts.push('', '## Recent Agent Responses (Chronological)');
+    snap.recentAgentResponses.forEach((r, i) => parts.push(`### Response ${i + 1}`, r));
+  }
+  if (snap?.recentTimeline?.length) {
+    parts.push('', '## Recent Trajectory Timeline');
+    for (const ln of snap.recentTimeline) parts.push(`- ${ln}`);
+  }
+  const standing = [
+    task?.instructions?.trim() ? `Task Instructions:\n${task.instructions.trim()}` : '',
+    state?.settings?.globalInstructions?.trim() ? `Global Instructions:\n${state.settings.globalInstructions.trim()}` : '',
+  ].filter(Boolean);
+  if (standing.length) {
+    parts.push('', '## Standing User Instructions', standing.join('\n\n'));
+  }
+
+  const joined = parts.filter((x) => x !== undefined && x !== null).join('\n');
+  return joined.length > 34000 ? `${joined.slice(0, 33999)}\n…` : joined;
+}
+
+export function auditHandoffDeterministic(draft, snap, task, focusInstructions = '') {
+  const gaps = [];
+  const text = String(draft || '').trim();
+  if (text.length < 220) {
+    gaps.push('Draft is empty or too short (< 220 chars)');
+    return gaps;
+  }
+  if (/<truncated\s+\d+\s+bytes>/i.test(text)) {
+    gaps.push('Draft contains Antigravity compact-transcript truncation marker (<truncated ... bytes>)');
+  }
+  // Truncation check: ends with a letter or hyphen without sentence punctuation or closing markdown
+  if (/[A-Za-z0-9ÄÖÜäöüß-]$/.test(text) && !/(```|`|\]|\)|\.|\!|\?|\*|_)$/.test(text)) {
+    const lastLine = text.split(/\r?\n/).pop() || '';
+    if (lastLine.length > 40 && !/^#{1,6}\s|^[-*]\s/.test(lastLine)) {
+      gaps.push('Draft appears truncated mid-sentence');
+    }
+  }
+  const low = text.toLowerCase();
+  const recentEdited = (snap?.editedFiles || []).slice(-4);
+  for (const fp of recentEdited) {
+    const base = path.basename(String(fp || '').replace(/\\/g, '/')).trim();
+    if (base && base.length >= 3 && !low.includes(base.toLowerCase())) {
+      gaps.push(`Missing edited file reference: \`${base}\``);
+    }
+  }
+  const openItems = (snap?.checklistState || []).filter((st) => st.status === 'in_progress' || st.status === 'pending');
+  for (const item of openItems.slice(0, 4)) {
+    const words = String(item.title || '')
+      .toLowerCase()
+      .split(/[^a-z0-9äöüß_.-]+/i)
+      .filter((w) => w.length >= 4 && !['step', 'task', 'with', 'from', 'that', 'this', 'into', 'then', 'after', 'before'].includes(w));
+    if (words.length && !words.some((w) => low.includes(w))) {
+      gaps.push(`Missing open checklist item: "${item.title}"`);
+    }
+  }
+  if (focusInstructions && String(focusInstructions).trim()) {
+    const focusWords = String(focusInstructions)
+      .toLowerCase()
+      .split(/[^a-z0-9äöüß_.-]+/i)
+      .filter((w) => w.length >= 5);
+    if (focusWords.length && !focusWords.some((w) => low.includes(w))) {
+      gaps.push('Compaction focus instructions not reflected');
+    }
+  }
+  return gaps;
+}
+
+async function cleanupTempCompactor(tempId) {
+  if (!tempId) return;
+  activeTempCompactorIds.delete(tempId);
+  listCache.items = listCache.items.filter((x) => x.id !== tempId);
+  if (state?.tasks?.[tempId]) delete state.tasks[tempId];
+  if (state?.audits?.[tempId]) delete state.audits[tempId];
+  manualReleaseUntil.delete(tempId);
+  try {
+    await ag.archiveConversation(tempId);
+  } catch { /* non-fatal */ }
+}
+
+async function runTempGeminiTurn({
+  title,
+  prompt,
+  model = 'pro',
+  tempId = '',
+  afterStepIndex = -1,
+  timeoutMs = 90000,
+} = {}) {
+  const pollMs = Math.max(10, Number(process.env.ANTIDOTTIE_COMPACT_POLL_MS) || 1200);
+  let cid = tempId;
+  if (!cid) {
+    const created = await ag.createConversation({
+      title: String(title || 'AntiDottie Compactor').slice(0, 180),
+      prompt,
+      model,
+      tags: ['ad-compactor'],
+    });
+    cid = created.id;
+    if (cid) activeTempCompactorIds.add(cid);
+  } else {
+    activeTempCompactorIds.add(cid);
+    await ag.sendAsUser(cid, prompt);
+  }
+
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await sleepMs(pollMs);
+    let convState = null;
+    try {
+      convState = await ag.getConversation(cid);
+    } catch { /* retry until deadline */ }
+    const reply = ag.readLatestPlannerResponse(cid, afterStepIndex);
+    if (convState?.runState === 'idle' && reply && reply.content) {
+      return {
+        tempId: cid,
+        text: reply.content,
+        stepIndex: reply.stepIndex,
+        model: reply.model || model,
+      };
+    }
+  }
+  throw new Error(`Temporary Gemini compactor timed out after ${Math.round(timeoutMs / 1000)}s`);
+}
+
+function buildProposerPrompt(dossier, isEn) {
+  return [
+    isEn
+      ? 'You are Stage 1 (Deep Analyst & Proposal Architect) of AntiDottie\'s Multi-Stage Context Compaction pipeline.'
+      : 'Du bist Stufe 1 (Tiefenanalyse & Entwurfs-Architekt) der mehrstufigen AntiDottie-Kontext-Komprimierung.',
+    '',
+    'CRITICAL RULES:',
+    '- DO NOT call any tools, DO NOT read external files, DO NOT run shell commands, and DO NOT edit any files.',
+    '- Synthesize ONLY from the Ground-Truth Session Evidence Dossier below.',
+    '- NEVER drop negative constraints ("do not...", user rules, safety restrictions), exact file paths, or open bugs/tests.',
+    '- Output your complete continuation handoff wrapped strictly inside `<COMPACTED_HANDOFF>` and `</COMPACTED_HANDOFF>` tags.',
+    '- Include these exact 5 Markdown sections inside `<COMPACTED_HANDOFF>`:',
+    '  1. `### Mission & Current Status`',
+    '  2. `### Confirmed Decisions, Constraints & Safety Rules`',
+    '  3. `### Completed Work & Exact File Changes`',
+    '  4. `### Open Work, Errors & Verification Remaining`',
+    '  5. `### Immediate Next Action Plan`',
+    '',
+    dossier,
+  ].join('\n');
+}
+
+function buildReviewerPrompt(dossier, draft, detGaps, isEn) {
+  return [
+    isEn
+      ? 'You are Stage 2 (Independent Fresh-Eyes Auditor & Optimizer) of AntiDottie\'s Multi-Stage Context Compaction pipeline.'
+      : 'Du bist Stufe 2 (Unabhängiger Reviewer & Optimierer) der mehrstufigen AntiDottie-Kontext-Komprimierung.',
+    '',
+    'CRITICAL RULES:',
+    '- DO NOT call any tools, DO NOT read external files, DO NOT run shell commands, and DO NOT edit any files.',
+    '- Audit the Draft Handoff strictly against the Ground-Truth Session Evidence Dossier below.',
+    '- Check for ANY omitted edited files, dropped negative constraints/safety rules, missed open checklist items, unresolved errors, vague next steps, or truncation.',
+    '- First output a JSON review verdict wrapped inside `<REVIEW_JSON>` and `</REVIEW_JSON>`:',
+    '  `{"approved": true|false, "score": 1-10, "missingDetails": [...], "inaccuracies": [...], "ambiguities": [...], "optimizationNotes": "..."}`',
+    '- Approve (`"approved": true`, `"score": >= 8`) ONLY if the handoff is complete, accurate, concise, and lets a fresh agent resume without losing any important detail.',
+    '- Second, output an optimized, review-passing version wrapped inside `<COMPACTED_HANDOFF>` and `</COMPACTED_HANDOFF>` fixing every gap you identified (keep all 5 mandatory sections).',
+    detGaps.length ? `\nAutomated Deterministic Audit Findings to resolve:\n${detGaps.map((g) => `- ${g}`).join('\n')}` : '',
+    '',
+    '---',
+    '## DRAFT HANDOFF TO REVIEW',
+    draft,
+    '',
+    '---',
+    dossier,
+  ].join('\n');
+}
+
+function buildRefinePrompt(draft, review, detGaps, isEn) {
+  const issues = [
+    ...(Array.isArray(review?.missingDetails) ? review.missingDetails.map((x) => `Missing: ${x}`) : []),
+    ...(Array.isArray(review?.inaccuracies) ? review.inaccuracies.map((x) => `Inaccuracy: ${x}`) : []),
+    ...(Array.isArray(review?.ambiguities) ? review.ambiguities.map((x) => `Ambiguity: ${x}`) : []),
+    ...detGaps.map((x) => `Audit gap: ${x}`),
+  ];
+  return [
+    isEn
+      ? 'Refine and optimize the `<COMPACTED_HANDOFF>` so it passes a strict final review. DO NOT call any tools.'
+      : 'Überarbeite und optimiere den `<COMPACTED_HANDOFF>`, sodass er das finale Review besteht. Rufe KEINE Tools auf.',
+    '',
+    'Issues to fix completely:',
+    ...(issues.length ? issues.map((x) => `- ${x}`) : ['- Sharpen precision and ensure zero details are omitted.']),
+    review?.optimizationNotes ? `\nOptimization notes: ${review.optimizationNotes}` : '',
+    '',
+    'Output BOTH:',
+    '1. Updated `<REVIEW_JSON>{"approved":true|false,"score":1-10,"missingDetails":[],"inaccuracies":[],"ambiguities":[],"optimizationNotes":""}</REVIEW_JSON>` verifying the new version.',
+    '2. Complete final `<COMPACTED_HANDOFF>...</COMPACTED_HANDOFF>` with all 5 mandatory sections.',
+    '',
+    'Previous draft:',
+    draft,
+  ].join('\n');
+}
+
+function parseReviewPayload(rawText, fallbackDraft) {
+  const reviewRaw = extractTaggedBlock(rawText, 'REVIEW_JSON') || rawText;
+  const parsed = extractJson(reviewRaw) || {};
+  const nextHandoff = extractTaggedBlock(rawText, 'COMPACTED_HANDOFF') || '';
+  const scoreNum = Number(parsed?.score);
+  return {
+    approved: Boolean(parsed?.approved),
+    score: Number.isFinite(scoreNum) ? Math.max(0, Math.min(10, Math.round(scoreNum))) : 0,
+    missingDetails: Array.isArray(parsed?.missingDetails) ? parsed.missingDetails.map((x) => String(x)) : [],
+    inaccuracies: Array.isArray(parsed?.inaccuracies) ? parsed.inaccuracies.map((x) => String(x)) : [],
+    ambiguities: Array.isArray(parsed?.ambiguities) ? parsed.ambiguities.map((x) => String(x)) : [],
+    optimizationNotes: String(parsed?.optimizationNotes || '').trim(),
+    refinedHandoff: nextHandoff || fallbackDraft,
+  };
+}
+
+export async function generateReviewedCompactionHandoff(id, conv, task, snap, ctxUsage, {
+  chosenModel = '',
+  focusInstructions = '',
+  onStageProgress = null,
+} = {}) {
+  const isEn = activeLang() === 'en';
+  const title = task?.title || conv?.title || id;
+  const dossier = buildEvidenceDossier(id, conv, task, snap, ctxUsage, { chosenModel, focusInstructions });
+  const maxRefineRounds = Math.max(1, Math.min(3, Number(state?.settings?.compactMaxRefineRounds) || 2));
+  const enginePref = state?.settings?.compactorEngine || 'gemini';
+  const notify = (de, en) => { if (typeof onStageProgress === 'function') onStageProgress(L(de, en)); };
+
+  // Tier 1: Temporary Gemini Compactor Tasks (Proposer -> Fresh-Eyes Reviewer/Optimizer -> Archive Temp Tasks)
+  if ((enginePref === 'gemini' || enginePref === 'auto') && ag.bridgeAvailability().available) {
+    const compactorModel = [state?.settings?.compactorModel, 'pro', 'flash'].find((m) => ag.isAllowedAgModel(m)) || 'flash';
+    let proposerId = '';
+    let reviewerId = '';
+    const compactorTaskIds = [];
+    let stagesRun = 0;
+    let rounds = 0;
+    let bestDraft = '';
+    let lastReview = { approved: false, score: 0, missingDetails: [] };
+    let lastDetGaps = [];
+    let usedModel = compactorModel;
+
+    try {
+      notify(
+        `Komprimierung (Stufe 1/2): Gemini (${compactorModel}) analysiert Transkript & erstellt Entwurf…`,
+        `Compacting (Stage 1/2): Gemini (${compactorModel}) analyzing transcript & drafting handoff…`
+      );
+      const s1 = await runTempGeminiTurn({
+        title: `Compactor Draft: ${clip(title, 60)}`,
+        prompt: buildProposerPrompt(dossier, isEn),
+        model: compactorModel,
+      });
+      proposerId = s1.tempId;
+      compactorTaskIds.push(proposerId);
+      usedModel = s1.model || compactorModel;
+      stagesRun += 1;
+      bestDraft = extractTaggedBlock(s1.text, 'COMPACTED_HANDOFF') || s1.text.trim();
+      lastDetGaps = auditHandoffDeterministic(bestDraft, snap, task, focusInstructions);
+
+      notify(
+        `Komprimierung (Stufe 2/2): Gemini prüft & optimiert den Fortsetzungs-Prompt…`,
+        `Compacting (Stage 2/2): Gemini reviewing & optimizing continuation handoff…`
+      );
+      const s2 = await runTempGeminiTurn({
+        title: `Compactor Review: ${clip(title, 60)}`,
+        prompt: buildReviewerPrompt(dossier, bestDraft, lastDetGaps, isEn),
+        model: compactorModel,
+      });
+      reviewerId = s2.tempId;
+      compactorTaskIds.push(reviewerId);
+      stagesRun += 1;
+      let revStepIdx = s2.stepIndex;
+      const rev2 = parseReviewPayload(s2.text, bestDraft);
+      if (rev2.refinedHandoff) bestDraft = rev2.refinedHandoff;
+      lastDetGaps = auditHandoffDeterministic(bestDraft, snap, task, focusInstructions);
+      lastReview = {
+        approved: rev2.approved && rev2.score >= 8 && lastDetGaps.length === 0,
+        score: rev2.score,
+        missingDetails: [...rev2.missingDetails, ...lastDetGaps],
+        inaccuracies: rev2.inaccuracies,
+        ambiguities: rev2.ambiguities,
+        optimizationNotes: rev2.optimizationNotes,
+      };
+
+      while (!lastReview.approved && rounds < maxRefineRounds) {
+        rounds += 1;
+        notify(
+          `Komprimierung (Stufe ${stagesRun + 1}): Gemini verfeinert & prüft erneut (Runde ${rounds}/${maxRefineRounds})…`,
+          `Compacting (Stage ${stagesRun + 1}): Gemini refining & re-reviewing (round ${rounds}/${maxRefineRounds})…`
+        );
+        const sRef = await runTempGeminiTurn({
+          tempId: reviewerId,
+          afterStepIndex: revStepIdx,
+          prompt: buildRefinePrompt(bestDraft, lastReview, lastDetGaps, isEn),
+          model: compactorModel,
+        });
+        revStepIdx = sRef.stepIndex;
+        stagesRun += 1;
+        const revN = parseReviewPayload(sRef.text, bestDraft);
+        if (revN.refinedHandoff) bestDraft = revN.refinedHandoff;
+        lastDetGaps = auditHandoffDeterministic(bestDraft, snap, task, focusInstructions);
+        lastReview = {
+          approved: revN.approved && revN.score >= 8 && lastDetGaps.length === 0,
+          score: revN.score,
+          missingDetails: [...revN.missingDetails, ...lastDetGaps],
+          inaccuracies: revN.inaccuracies,
+          ambiguities: revN.ambiguities,
+          optimizationNotes: revN.optimizationNotes,
+        };
+      }
+
+      if (bestDraft) {
+        return {
+          handoffMarkdown: bestDraft,
+          review: {
+            engine: 'gemini',
+            model: usedModel,
+            stagesRun,
+            rounds,
+            approved: lastReview.approved,
+            score: lastReview.score,
+            missingDetails: lastReview.missingDetails || [],
+            deterministicGaps: lastDetGaps,
+            compactorTaskIds,
+          },
+        };
+      }
+    } catch {
+      // Fall through cleanly to Tier 2 (local AI) or Tier 3 (deterministic)
+    } finally {
+      await cleanupTempCompactor(proposerId);
+      await cleanupTempCompactor(reviewerId);
+    }
+  }
+
+  // Tier 2: Local Port-8080 / Cloud-Fallback Multi-Stage AI Pipeline
+  if (ctx?.getModelEndpoint) {
+    try {
+      const ep = ctx.getModelEndpoint();
+      const modelStatus = await probeLocalModel(ep.host, ep.port, 2000, ep.cloudFallback || null);
+      if (modelStatus?.enabled) {
+        const sys = isEn
+          ? 'You are a meticulous software engineering compaction specialist. Follow formatting tags strictly.'
+          : 'Du bist ein präziser Software-Engineering-Komprimierungs-Spezialist. Halte dich exakt an die geforderten Tags.';
+        let stagesRun = 0;
+        let rounds = 0;
+
+        notify(
+          `Komprimierung (Stufe 1/2): Lokale KI (${modelStatus.model_id}) erstellt Entwurf…`,
+          `Compacting (Stage 1/2): Local AI (${modelStatus.model_id}) drafting handoff…`
+        );
+        const s1Raw = await chatLocal(
+          modelStatus,
+          [{ role: 'system', content: sys }, { role: 'user', content: buildProposerPrompt(dossier, isEn) }],
+          { maxTokens: 2600, temperature: 0.15, timeoutMs: 40000 }
+        );
+        stagesRun += 1;
+        let bestDraft = extractTaggedBlock(s1Raw, 'COMPACTED_HANDOFF') || String(s1Raw || '').trim();
+        let lastDetGaps = auditHandoffDeterministic(bestDraft, snap, task, focusInstructions);
+
+        notify(
+          `Komprimierung (Stufe 2/2): Lokale KI prüft & bewertet Entwurf…`,
+          `Compacting (Stage 2/2): Local AI reviewing draft…`
+        );
+        const s2Raw = await chatLocal(
+          modelStatus,
+          [{ role: 'system', content: sys }, { role: 'user', content: buildReviewerPrompt(dossier, bestDraft, lastDetGaps, isEn) }],
+          { maxTokens: 1600, temperature: 0.05, timeoutMs: 35000 }
+        );
+        stagesRun += 1;
+        let rev = parseReviewPayload(s2Raw, bestDraft);
+        if (rev.refinedHandoff && rev.refinedHandoff !== bestDraft) bestDraft = rev.refinedHandoff;
+        lastDetGaps = auditHandoffDeterministic(bestDraft, snap, task, focusInstructions);
+        let approved = rev.approved && rev.score >= 8 && lastDetGaps.length === 0;
+
+        while (!approved && rounds < maxRefineRounds) {
+          rounds += 1;
+          notify(
+            `Komprimierung (Stufe ${stagesRun + 1}): Lokale KI verfeinert Entwurf (Runde ${rounds}/${maxRefineRounds})…`,
+            `Compacting (Stage ${stagesRun + 1}): Local AI refining draft (round ${rounds}/${maxRefineRounds})…`
+          );
+          const sRefRaw = await chatLocal(
+            modelStatus,
+            [{ role: 'system', content: sys }, { role: 'user', content: buildRefinePrompt(bestDraft, rev, lastDetGaps, isEn) }],
+            { maxTokens: 2600, temperature: 0.1, timeoutMs: 40000 }
+          );
+          stagesRun += 1;
+          const refined = extractTaggedBlock(sRefRaw, 'COMPACTED_HANDOFF') || String(sRefRaw || '').trim();
+          if (refined) bestDraft = refined;
+          lastDetGaps = auditHandoffDeterministic(bestDraft, snap, task, focusInstructions);
+
+          const sRevRaw = await chatLocal(
+            modelStatus,
+            [{ role: 'system', content: sys }, { role: 'user', content: buildReviewerPrompt(dossier, bestDraft, lastDetGaps, isEn) }],
+            { maxTokens: 1400, temperature: 0.05, timeoutMs: 30000 }
+          );
+          stagesRun += 1;
+          rev = parseReviewPayload(sRevRaw, bestDraft);
+          if (rev.refinedHandoff && rev.refinedHandoff !== bestDraft) bestDraft = rev.refinedHandoff;
+          lastDetGaps = auditHandoffDeterministic(bestDraft, snap, task, focusInstructions);
+          approved = rev.approved && rev.score >= 8 && lastDetGaps.length === 0;
+        }
+
+        if (bestDraft) {
+          return {
+            handoffMarkdown: bestDraft,
+            review: {
+              engine: 'local',
+              model: modelStatus.model_id || 'local',
+              stagesRun,
+              rounds,
+              approved,
+              score: rev.score,
+              missingDetails: [...rev.missingDetails, ...lastDetGaps],
+              deterministicGaps: lastDetGaps,
+              compactorTaskIds: [],
+            },
+          };
+        }
+      }
+    } catch { /* fall through to deterministic */ }
+  }
+
+  // Tier 3: Deterministic fallback (always succeeds even offline)
+  return {
+    handoffMarkdown: '',
+    review: {
+      engine: 'deterministic',
+      model: 'deterministic',
+      stagesRun: 0,
+      rounds: 0,
+      approved: false,
+      score: 0,
+      missingDetails: [],
+      deterministicGaps: [],
+      compactorTaskIds: [],
+    },
+  };
+}
+
+export async function buildRolloverCheckpointPrompt(id, conv, task, ctxUsage, {
+  shouldContinue = true,
+  focusInstructions = '',
+  snap = null,
+  chosenModel = '',
+  handoffResult = null,
+} = {}) {
+  const isEn = activeLang() === 'en';
+  const title = task?.title || conv?.title || id;
+  const s = snap || ag.extractContinuationSnapshot(id);
+  const handoff = handoffResult || await generateReviewedCompactionHandoff(id, conv, task, s, ctxUsage, {
+    chosenModel,
+    focusInstructions,
+  });
+  const aiSummary = handoff?.handoffMarkdown || '';
+  const rev = handoff?.review || { engine: 'deterministic', model: 'deterministic', stagesRun: 0, approved: false, score: 0 };
+  const tokInfo = ctxUsage?.tokens ? `${Math.round(ctxUsage.tokens / 1000)}K tokens (${ctxUsage.pct}%)` : 'high context usage';
+  const lines = [];
+
+  lines.push('# Resuming from AntiDottie Smart Compaction');
+  lines.push('');
+  lines.push(isEn
+    ? `This conversation continues [${title}](conversation://${id}) after automatic context compaction (reduced from ${tokInfo} to a clean working window).`
+    : `Diese Konversation setzt [${title}](conversation://${id}) nach einer automatischen Kontext-Komprimierung fort (reduziert von ${tokInfo} auf ein frisches Arbeitsfenster).`);
+  lines.push(`- **Previous Conversation Transcript:** [transcript.jsonl](${s.transcriptUri})`);
+
+  if (rev.engine !== 'deterministic' && rev.stagesRun > 0) {
+    const compLinks = Array.isArray(rev.compactorTaskIds) && rev.compactorTaskIds.length
+      ? ` · archived compactor(s): ${rev.compactorTaskIds.map((cid, i) => `[Stage ${i + 1}](conversation://${cid})`).join(', ')}`
+      : '';
+    lines.push(`- **Handoff Verification:** Multi-stage ${rev.engine} review ${rev.approved ? 'passed' : 'completed'} (score ${rev.score}/10, ${rev.stagesRun} stages via \`${rev.model}\`)${compLinks}`);
+  }
+  if (s.artifacts.length) {
+    lines.push('- **Preserved Previous Artifacts:** ' + s.artifacts.map((a) => `[${a.name}](${a.uri})`).join(', '));
+  }
+  if (s.scratchFiles?.length && s.scratchDirUri) {
+    lines.push(`- **Previous Scratch Files:** [scratch/](${s.scratchDirUri}) (${s.scratchFiles.map((f) => `\`${f}\``).join(', ')})`);
+  }
+  lines.push('');
+
+  // Carried-over session parameters (project/environment, working folders, model, safety & supervision policy)
+  const rawProj = String(conv?.projectId || '').trim();
+  const effProject = rawProj && rawProj !== 'outside-of-project' ? rawProj : 'outside-of-project';
+  const effEnv = effProject !== 'outside-of-project' ? String(conv?.environmentId || '').trim() : '';
+  const effModel = chosenModel || ctxUsage?.model || s.latestModel || 'default';
+  const supMode = state?.settings?.mode === 'steer' ? 'steer' : 'observe';
+  const activeFlags = [
+    task?.keepAlive ? 'keepAlive' : '',
+    task?.autoCompact ? 'autoCompact' : '',
+    task?.askOnStop ? 'askOnStop' : '',
+    task?.spawnAdvisor ? 'spawnAdvisor' : '',
+  ].filter(Boolean);
+
+  lines.push('## Carried-Over Session Parameters');
+  lines.push(`- **Project & Environment:** \`${effProject}\`${effEnv ? ` · environment \`${effEnv}\`` : ''}`);
+  if (s.workingDirs?.length) {
+    lines.push(`- **Working Folder(s):** ${s.workingDirs.map((d) => `\`${d}\``).join(', ')}`);
+  } else {
+    lines.push(isEn
+      ? '- **Working Folder(s):** Inherited from the attached Antigravity project workspace.'
+      : '- **Working Folder(s):** Aus dem verknüpften Antigravity-Projekt-Workspace übernommen.');
+  }
+  lines.push(`- **Model:** \`${effModel}\``);
+  lines.push(isEn
+    ? `- **Safety & Execution Policy:** Antigravity's active project/workspace safety & tool-approval policy applies in this environment. AntiDottie supervision mode: \`${supMode}\`${activeFlags.length ? ` (flags: ${activeFlags.map((f) => `\`${f}\``).join(', ')})` : ''}.`
+    : `- **Safety & Execution Policy:** Die aktive Antigravity-Projekt-/Workspace-Sicherheits- und Freigabepolicy gilt unverändert weiter. AntiDottie-Aufsichtsmodus: \`${supMode}\`${activeFlags.length ? ` (Flags: ${activeFlags.map((f) => `\`${f}\``).join(', ')})` : ''}.`);
+  if (s.planModeActive) {
+    lines.push(isEn
+      ? '- **Plan Mode:** The previous session was in **Plan Mode** — stay read-only and finish planning before editing unless the user already approved execution.'
+      : '- **Plan-Modus:** Die vorherige Sitzung war im **Plan-Modus** – bleibe schreibgeschützt und schließe die Planung vor Änderungen ab, sofern keine Freigabe vorliegt.');
+  }
+  if (s.settingsChanges?.length) {
+    lines.push(`- **Recorded Session Settings:** ${s.settingsChanges.map((x) => `${x.name} (${x.detail})`).join('; ')}`);
+  }
+  lines.push('');
+
+  if (aiSummary) {
+    lines.push('## Verified Continuation Handoff');
+    lines.push(aiSummary);
+    lines.push('');
+  } else {
+    if (s.originalGoal) {
+      lines.push('## Original Task Goal');
+      lines.push(s.originalGoal);
+      lines.push('');
+    }
+    if (s.latestCheckpointSummary) {
+      lines.push('## Prior Compaction Summary');
+      lines.push(s.latestCheckpointSummary);
+      lines.push('');
+    }
+  }
+
+  if (s.checklistState?.length) {
+    lines.push('## Live Checklist State');
+    for (const st of s.checklistState) {
+      lines.push(`- [${st.status}] ${st.title}`);
+    }
+    lines.push('');
+  }
+
+  if (s.editedFiles?.length) {
+    lines.push('## Edited / Modified Files');
+    for (const f of s.editedFiles.slice(-15)) {
+      const norm = f.replace(/\\/g, '/');
+      const uri = /^[a-zA-Z]:\//.test(norm) ? `file:///${norm}` : (norm.startsWith('/') ? `file://${norm}` : '');
+      const base = path.basename(norm) || norm;
+      lines.push(uri ? `- [${base}](${uri}) (\`${norm}\`)` : `- \`${norm}\``);
+    }
+    lines.push('');
+  }
+
+  if (s.recentUserPrompts.length) {
+    lines.push('## Recent User Requests (Chronological)');
+    s.recentUserPrompts.forEach((p, idx) => {
+      lines.push(`${idx + 1}. ${p}`);
+    });
+    lines.push('');
+  }
+
+  if (s.touchedFiles.length) {
+    lines.push('## Recently Touched / Referenced Files');
+    for (const f of s.touchedFiles.slice(-15)) {
+      const norm = f.replace(/\\/g, '/');
+      const uri = /^[a-zA-Z]:\//.test(norm) ? `file:///${norm}` : (norm.startsWith('/') ? `file://${norm}` : '');
+      const base = path.basename(norm) || norm;
+      lines.push(uri ? `- [${base}](${uri}) (\`${norm}\`)` : `- \`${norm}\``);
+    }
+    lines.push('');
+  }
+
+  if (!aiSummary) {
+    if (s.lastAgentResponse) {
+      lines.push('## Latest Agent State Before Compaction');
+      lines.push(s.lastAgentResponse);
+      lines.push('');
+    } else if (s.recentTimeline.length) {
+      lines.push('## Latest Trajectory Steps');
+      for (const stepLine of s.recentTimeline.slice(-8)) {
+        lines.push(`- ${stepLine}`);
+      }
+      lines.push('');
+    }
+  }
+
+  const standing = [
+    focusInstructions ? `${isEn ? 'Compaction Focus' : 'Fokus für die Fortsetzung'}: ${focusInstructions}` : '',
+    task?.instructions?.trim() ? `${isEn ? 'Task Instructions' : 'Task-Vorgaben'}:\n${task.instructions.trim()}` : '',
+    state?.settings?.globalInstructions?.trim() ? `${isEn ? 'Global Instructions' : 'Allgemeine Vorgaben'}:\n${state.settings.globalInstructions.trim()}` : '',
+  ].filter(Boolean);
+
+  if (standing.length) {
+    lines.push('## Standing Instructions & Constraints');
+    lines.push(standing.join('\n\n'));
+    lines.push('');
+  }
+
+  lines.push('## Next Action');
+  if (shouldContinue) {
+    lines.push(isEn
+      ? 'Continue seamlessly with the task right where the previous conversation left off. Do NOT redo already completed work — inspect only the active files/transcript details you need and execute the next open step to completion.'
+      : 'Fahre nahtlos genau dort mit der Aufgabe fort, wo der vorherige Chat aufgehört hat. Wiederhole KEINE bereits erledigten Schritte – prüfe bei Bedarf kurz den aktuellen Dateistand und führe den nächsten offenen Arbeitsschritt direkt aus.');
+  } else {
+    lines.push(isEn
+      ? 'Compaction checkpoint loaded. Confirm readiness in 3 short bullet points without calling tools and wait for the user\'s next instruction.'
+      : 'Komprimierungs-Checkpoint geladen. Bestätige die Übernahme kurz in 3 Stichpunkten ohne Tool-Aufrufe und warte auf die nächste Anweisung des Benutzers.');
+  }
+
+  return lines.join('\n');
+}
+
+async function performSmartCompact(id, conv, t, ctxUsage, {
+  source = 'ui',
+  shouldContinue = true,
+  focusInstructions = '',
+  forceRollover = false,
+  archivePrevious = null,
+} = {}) {
+  const title = t?.title || conv?.title || id;
+  const bindings = forceRollover
+    ? { bound: false, reasons: [] }
+    : ag.detectInPlaceBindings(id, listCache.items);
+
+  // Path 2: In-Place Native ~512K Checkpoint Guard when live /swarm, subagents, or BG timers are bound to this conversationId.
+  // Never sends literal "/compact" via agentapi (which Antigravity ignores as chat text).
+  if (bindings.bound) {
+    const slashCmd = focusInstructions ? `/compact ${focusInstructions}` : '/compact';
+    t.compactPending = false;
+    t.compactUnsupported = false;
+    t.compactMode = 'native_guard';
+    t.lastCompactAt = nowIso();
+    t.lastCompactStepIndex = ctxUsage?.stepIndex ?? null;
+    t.lastCompactCheckpointIndex = ctxUsage?.lastCheckpointStepIndex ?? null;
+    t.awaitingCompactResume = shouldContinue;
+    t.compactFocusInstructions = focusInstructions;
+    t.status = bindings.hasActiveBgWork ? 'waiting' : 'native-compact-guard';
+    clearAttention(t);
+    const reasonText = bindings.hasActiveNativeSwarm
+      ? L('aktiver /swarm', 'active /swarm')
+      : bindings.activeChildIds?.length
+        ? L(`${bindings.activeChildIds.length} aktiver Subagent`, `${bindings.activeChildIds.length} active subagent(s)`)
+        : L('laufender Timer/Hintergrund-Task', 'active timer/background task');
+    t.note = L(
+      `In-Place-Schutz (${reasonText}): bleibt im selben Chat für native ~512K-Komprimierung${shouldContinue ? ' und setzt nach dem Checkpoint automatisch mit Vorgaben fort' : ''}.`,
+      `In-place guard (${reasonText}): staying in same chat for native ~512K compaction${shouldContinue ? ' and will auto-resume with instructions after checkpoint' : ''}.`
+    );
+    addEvent('compact', id, title, `${t.note} (${source})`);
+    saveState(); writeSnapshot();
+    return {
+      id,
+      title,
+      queued: false,
+      mode: 'native_guard',
+      boundReasons: bindings.reasons,
+      continueAfter: shouldContinue,
+      slashCommand: slashCmd,
+    };
+  }
+
+  // Path 1: Smart Checkpoint Rollover via documented ConversationService.CreateConversation
+  if (compactInFlight.has(id)) {
+    return { id, title, queued: true, inProgress: true, mode: 'compacting' };
+  }
+  compactInFlight.add(id);
+  try {
+    const snap = ag.extractContinuationSnapshot(id);
+    const chosenModel = [ctxUsage?.model, snap.latestModel, 'pro', 'flash'].find((m) => ag.isAllowedAgModel(m)) || 'flash';
+    const rawProjectId = String(conv?.projectId || '').trim();
+    const projectId = rawProjectId && rawProjectId !== 'outside-of-project' ? rawProjectId : '';
+    const environmentId = projectId ? String(conv?.environmentId || '').trim() : '';
+    const newTitle = nextRolloverTitle(title);
+
+    if (t) {
+      t.status = 'compacting';
+      t.note = L('Komprimierung gestartet: bereite mehrstufige Analyse vor…', 'Compaction started: preparing multi-stage analysis…');
+      writeSnapshot();
+    }
+
+    const handoffResult = await generateReviewedCompactionHandoff(id, conv, t, snap, ctxUsage, {
+      chosenModel,
+      focusInstructions,
+      onStageProgress: (msg) => {
+        if (t) {
+          t.status = 'compacting';
+          t.note = msg;
+          writeSnapshot();
+        }
+      },
+    });
+
+    const prompt = await buildRolloverCheckpointPrompt(id, conv, t, ctxUsage, {
+      shouldContinue,
+      focusInstructions,
+      snap,
+      chosenModel,
+      handoffResult,
+    });
+    const prevTags = Array.isArray(conv?.tags) ? conv.tags.filter((x) => x && x !== 'ad-advisor') : [];
+    const nextTags = [...new Set([...prevTags, 'ad-managed', 'ad-compacted'])];
+
+    const successor = await ag.createConversation({
+      title: newTitle,
+      prompt,
+      model: chosenModel,
+      tags: nextTags,
+      projectId,
+      environmentId,
+    });
+
+    // Carry over user-editable annotations (pinned, starred, groupId, annotationTags) via documented UpdateConversation
+    const annotationsPatch = {};
+    if (conv?.pinned) annotationsPatch.pinned = true;
+    if (conv?.starred) annotationsPatch.starred = true;
+    if (conv?.groupId) annotationsPatch.conversationGroupId = String(conv.groupId);
+    if (Array.isArray(conv?.annotationTags) && conv.annotationTags.length) {
+      annotationsPatch.tags = [...new Set(conv.annotationTags.map((x) => String(x || '').trim()).filter(Boolean))];
+    }
+    const carriedAnnotations = {};
+    if (Object.keys(annotationsPatch).length) {
+      try {
+        await ag.updateConversation(successor.id, annotationsPatch);
+        Object.assign(carriedAnnotations, annotationsPatch);
+        if (annotationsPatch.pinned) successor.pinned = true;
+        if (annotationsPatch.starred) successor.starred = true;
+        if (annotationsPatch.conversationGroupId) successor.groupId = annotationsPatch.conversationGroupId;
+        if (annotationsPatch.tags) successor.annotationTags = annotationsPatch.tags;
+      } catch { /* non-fatal: successor already created */ }
+    }
+
+    listCache.items.unshift(successor);
+    const nextCompacts = (t?.compacts || 0) + 1;
+
+    setTask(successor.id, {
+      watch: Boolean(t?.watch || t?.keepAlive || t?.autoCompact || t?.askOnStop || t?.spawnAdvisor),
+      keepAlive: Boolean(t?.keepAlive),
+      autoCompact: Boolean(t?.autoCompact),
+      askOnStop: Boolean(t?.askOnStop),
+      spawnAdvisor: Boolean(t?.spawnAdvisor),
+      advisorModel: t?.advisorModel || '',
+      compactUnit: t?.compactUnit || '',
+      compactValue: t?.compactValue ?? null,
+      compactResumeAfter: shouldContinue,
+      instructions: t?.instructions || '',
+    }, successor.title);
+
+    if (state.tasks[successor.id]) {
+      const nt = state.tasks[successor.id];
+      nt.compacts = nextCompacts;
+      nt.compactedFromId = id;
+      nt.compactMode = 'rollover';
+      nt.lastCompactAt = nowIso();
+      nt.settleUntil = Date.now() + 25000;
+      nt.status = shouldContinue ? 'starting' : 'compacted';
+      nt.note = L(
+        `Kontext komprimiert aus „${clip(title, 60)}“ (${ctxUsage?.tokens ? `${Math.round(ctxUsage.tokens / 1000)}K → frisch` : 'frisches Fenster'}).`,
+        `Compacted from "${clip(title, 60)}" (${ctxUsage?.tokens ? `${Math.round(ctxUsage.tokens / 1000)}K → fresh` : 'fresh window'}).`
+      );
+    }
+
+    // Rebind AntiDottie Swarm coordinator & advisor references to the successor conversation
+    compactedRedirectMap.set(id, { successorId: successor.id, successorTitle: successor.title, at: Date.now() });
+    try { swarm.rebindMainTask(id, successor.id, successor.title); } catch { /* non-fatal */ }
+    for (const other of Object.values(state.tasks)) {
+      if (other && other.advisorTargetId === id) other.advisorTargetId = successor.id;
+    }
+
+    const shouldArchive = typeof archivePrevious === 'boolean'
+      ? archivePrevious
+      : Boolean(state?.settings?.archiveAfterCompact ?? true);
+
+    let archivedPrevious = false;
+    if (shouldArchive) {
+      try {
+        await ag.archiveConversation(id);
+        archivedPrevious = true;
+        listCache.items = listCache.items.filter((x) => x.id !== id);
+        delete state.tasks[id];
+        if (state.audits?.[id]) delete state.audits[id];
+      } catch {
+        archivedPrevious = false;
+      }
+    }
+
+    if (!archivedPrevious && state.tasks[id]) {
+      const oldT = state.tasks[id];
+      oldT.watch = false;
+      oldT.keepAlive = false;
+      oldT.autoCompact = false;
+      oldT.askOnStop = false;
+      oldT.spawnAdvisor = false;
+      oldT.compactPending = false;
+      oldT.awaitingCompactResume = false;
+      oldT.compactedToId = successor.id;
+      oldT.status = 'compacted';
+      clearAttention(oldT);
+      oldT.note = L(`Komprimiert & übergeben an ${successor.title}.`, `Compacted & handed over to ${successor.title}.`);
+    }
+
+    const tokStr = ctxUsage?.tokens ? ` (${Math.round(ctxUsage.tokens / 1000)}K, ${ctxUsage.pct}%)` : '';
+    const revInfo = handoffResult?.review?.stagesRun > 0
+      ? ` · ${handoffResult.review.engine} review ${handoffResult.review.score}/10 (${handoffResult.review.stagesRun} stages)`
+      : '';
+    addEvent('compact', successor.id, successor.title, L(
+      `Smart-Komprimierung durchgeführt${tokStr} (${source}): neuer fortgesetzter Chat „${successor.title}“ (${chosenModel})${revInfo}${archivedPrevious ? ' · alter Chat archiviert' : ''}.`,
+      `Smart compaction completed${tokStr} (${source}): continued in "${successor.title}" (${chosenModel})${revInfo}${archivedPrevious ? ' · previous chat archived' : ''}.`
+    ));
+
+    saveState(); writeSnapshot();
+    return {
+      id,
+      successorId: successor.id,
+      title,
+      successorTitle: successor.title,
+      model: chosenModel,
+      projectId,
+      environmentId,
+      workingDirs: snap.workingDirs || [],
+      carriedAnnotations,
+      handoffReview: handoffResult.review,
+      previousTokens: ctxUsage?.tokens || 0,
+      archivedPrevious,
+      queued: false,
+      mode: 'rollover',
+      continueAfter: shouldContinue,
+    };
+  } finally {
+    compactInFlight.delete(id);
+  }
+}
+
+export async function compactTask(id, {
+  source = 'ui',
+  continueAfter = null,
+  focusInstructions = '',
+  forceRollover = false,
+  archivePrevious = null,
+} = {}) {
   if (!UUID_RE.test(String(id))) throw new Error(L('Ungueltige Task-ID.', 'Invalid task ID.'));
   if (source !== 'ui' && state.settings.mode !== 'steer') {
-    throw new Error(L('Modus „Nur beobachten“: /compact ist gesperrt.', 'Observe-only mode: /compact is disabled.'));
+    throw new Error(L('Modus „Nur beobachten“: Komprimierung ist gesperrt.', 'Observe-only mode: compaction is disabled.'));
   }
   await ensureKnown(id);
   let conv = listCache.items.find((c) => c.id === id) || null;
   try { conv = await ag.getConversation(id); } catch { /* fall back to cached conv */ }
+  const priorRedirect = compactedRedirectMap.get(id);
+  if ((conv?.archived || state.tasks[id]?.compactedToId) && priorRedirect && (Date.now() - priorRedirect.at) < 10 * 60 * 1000 && !forceRollover) {
+    return {
+      id,
+      successorId: priorRedirect.successorId,
+      title: conv?.title || id,
+      successorTitle: priorRedirect.successorTitle,
+      alreadyCompacted: true,
+      queued: false,
+      mode: 'rollover',
+      continueAfter: true,
+    };
+  }
   const cachedTitle = conv?.title || id;
   if (!state.tasks[id]) {
     setTask(id, { watch: true }, cachedTitle);
@@ -804,41 +1844,30 @@ export async function compactTask(id, { source = 'ui', continueAfter = null } = 
   const title = t?.title || cachedTitle;
   const shouldContinue = shouldContinueAfterCompact(t, conv, continueAfter);
   t.compactResumeAfter = shouldContinue;
+  t.compactFocusInstructions = String(focusInstructions || '').trim();
+  t.compactForceRollover = Boolean(forceRollover);
 
   if (conv?.runState === 'running') {
     t.compactPending = true;
     t.status = 'compact-queued';
     clearAttention(t);
     t.note = L(
-      'Komprimierung vorgemerkt – wartet bis der Task pausiert (unterbricht nicht)…',
-      'Compact queued – waiting for task to pause (will not interrupt)…'
+      'Smart-Komprimierung vorgemerkt – wartet bis der aktuelle Schritt pausiert (unterbricht nicht)…',
+      'Smart compaction queued – waiting for current turn to pause (will not interrupt)…'
     );
     addEvent('compact', id, title, `${t.note} (${source})`);
     saveState(); writeSnapshot();
-    return { id, title, queued: true, continueAfter: shouldContinue };
+    return { id, title, queued: true, mode: 'queued', continueAfter: shouldContinue };
   }
 
   const ctxUsage = readCtx(id);
-  const res = await ag.sendAsUser(id, '/compact');
-  t.compactPending = false;
-  t.compactUnsupported = false;
-  t.lastCompactAt = nowIso();
-  t.lastCompactStepIndex = ctxUsage?.stepIndex ?? null;
-  t.lastCompactCheckpointIndex = ctxUsage?.lastCheckpointStepIndex ?? null;
-  t.compacts = (t.compacts || 0) + 1;
-  t.awaitingCompactResume = shouldContinue;
-  t.status = 'compacting';
-  clearAttention(t);
-  t.note = shouldContinue
-    ? L('/compact gesendet – setzt danach automatisch fort…', '/compact sent – will auto-continue after compaction…')
-    : L('/compact gesendet…', '/compact sent…');
-  const tokStr = ctxUsage?.tokens ? ` (${Math.round(ctxUsage.tokens / 1000)}K, ${ctxUsage.pct}%)` : '';
-  addEvent('compact', id, title, L(
-    `/compact gesendet${tokStr} (${source})${shouldContinue ? ' · Auto-Fortsetzen aktiv' : ''}.`,
-    `Sent /compact${tokStr} (${source})${shouldContinue ? ' · Auto-continue active' : ''}.`
-  ));
-  saveState(); writeSnapshot();
-  return { id, title, queued: false, continueAfter: shouldContinue, ...res };
+  return performSmartCompact(id, conv, t, ctxUsage, {
+    source,
+    shouldContinue,
+    focusInstructions: t.compactFocusInstructions || '',
+    forceRollover: Boolean(forceRollover),
+    archivePrevious,
+  });
 }
 
 export async function startTask({ title, prompt, model = 'flash', watch = true, keepAlive = false, autoCompact = false, askOnStop = false, spawnAdvisor = false, compactUnit = '', compactValue = null, instructions = '', source = 'ui' }) {
@@ -888,9 +1917,137 @@ export async function ensureKnown(id) {
 }
 /* ---------------- decision, ask & advisor logic ---------------- */
 export function isAdvisorTask(task, conv) {
-  const tags = Array.isArray(conv?.tags) ? conv.tags : (Array.isArray(task?.tags) ? task.tags : []);
+  const tags = [
+    ...(Array.isArray(conv?.tags) ? conv.tags : []),
+    ...(Array.isArray(conv?.annotationTags) ? conv.annotationTags : []),
+    ...(Array.isArray(task?.tags) ? task.tags : []),
+  ];
   if (tags.includes('ad-advisor')) return true;
   return /^(Advisor|Berater):/i.test(String(task?.title || conv?.title || ''));
+}
+
+async function shouldDeferAutoPostForUserReply(taskId, task = null, { baseline = null } = {}) {
+  if (!state?.settings?.deferIfUserReplied) return { defer: false };
+  let freshConv = null;
+  try { freshConv = await ag.getConversation(taskId); } catch { /* ignore */ }
+  const rs = ag.inspectUserReplyState(taskId);
+  let reason = '';
+  if (freshConv && freshConv.runState && freshConv.runState !== 'idle') {
+    reason = 'task_running';
+  } else if (rs.hasUnansweredHumanPost) {
+    reason = 'unanswered_user_post';
+  } else if (baseline && rs.lastHumanStepKey && rs.lastHumanStepKey !== baseline.lastHumanStepKey) {
+    reason = 'user_replied_during_check';
+  } else if (baseline && baseline.lastStepKey && rs.lastStepKey && rs.lastStepKey !== baseline.lastStepKey) {
+    reason = 'transcript_advanced_during_check';
+  } else if (baseline && baseline.updateTime && freshConv?.updateTime && freshConv.updateTime !== baseline.updateTime && rs.humanPromptCount > (baseline.humanPromptCount || 0)) {
+    reason = 'conv_updated_by_user';
+  }
+  if (!reason) return { defer: false, replyState: rs, freshConv };
+
+  const t = task || state?.tasks?.[taskId] || null;
+  const note = L(
+    'Eigene Antwort erkannt – AntiDottie postet nichts und wartet, bis der Task deine Antwort abgearbeitet hat.',
+    'Detected your reply — AntiDottie will not post and is waiting until the task finishes working on your answer.'
+  );
+  if (t) {
+    clearAttention(t);
+    t.diagState = '';
+    t.diagAskedUpdateTime = null;
+    if (freshConv?.runState) t.lastRunState = freshConv.runState;
+    if (freshConv?.updateTime) t.lastUpdateTime = freshConv.updateTime;
+    t.status = freshConv?.runState === 'running' ? 'running' : 'waiting';
+    t.note = note;
+    const deferKey = rs.lastHumanStepKey || rs.lastStepKey || freshConv?.updateTime || 'defer';
+    if (t.lastDeferredReplyKey !== deferKey) {
+      t.lastDeferredReplyKey = deferKey;
+      addEvent('info', taskId, t.title || freshConv?.title || taskId, note);
+    }
+  }
+  return { defer: true, reason, replyState: rs, freshConv };
+}
+
+function hasPendingOutboxCommands() {
+  try {
+    const dir = paths().outbox;
+    if (!fs.existsSync(dir)) return false;
+    return fs.readdirSync(dir).some((f) => f.endsWith('.json') && !f.endsWith('.result.json'));
+  } catch {
+    return false;
+  }
+}
+
+async function autoArchiveEndedAdvisors() {
+  if (!ag.bridgeAvailability().available) return { archived: [] };
+  if (hasPendingOutboxCommands()) return { archived: [] };
+  const archiveAdvisors = Boolean(state?.settings?.autoArchiveAdvisors);
+
+  const candidateIds = new Set();
+  for (const c of listCache.items) {
+    if (!c?.id) continue;
+    if (isTempCompactor(c) || (archiveAdvisors && isAdvisorTask(state.tasks[c.id], c))) candidateIds.add(c.id);
+  }
+  for (const st of Object.values(state.tasks || {})) {
+    const cachedConv = listCache.items.find((c) => c.id === st?.id);
+    if (!st?.id) continue;
+    if (isTempCompactor(st) || isTempCompactor(cachedConv) || (archiveAdvisors && isAdvisorTask(st, cachedConv))) {
+      candidateIds.add(st.id);
+    }
+  }
+  if (!candidateIds.size) return { archived: [] };
+
+  const archived = [];
+  const nowMs = Date.now();
+  const minIdleSec = Math.max(45, Number(state.settings.graceSec) || 30);
+
+  for (const advId of candidateIds) {
+    const st = state.tasks[advId];
+    const cached = listCache.items.find((c) => c.id === advId);
+    const cachedIsCompactor = isTempCompactor(cached) || isTempCompactor(st);
+    if (cached?.archived || cached?.pinned || cached?.starred) continue;
+    if (cachedIsCompactor && (activeTempCompactorIds.has(advId) || compactInFlight.size > 0)) continue;
+    if (st && (st.keepAlive || st.askOnStop || st.compactPending || st.awaitingCompactResume || st.needsAttention)) continue;
+    if (st?.settleUntil && nowMs < st.settleUntil) continue;
+
+    let conv = null;
+    try {
+      conv = await ag.getConversation(advId);
+    } catch (err) {
+      if (isNotFoundError(err)) purgeTaskState(advId);
+      continue;
+    }
+    const isCompactor = cachedIsCompactor || isTempCompactor(conv);
+    const isAdv = isAdvisorTask(st, conv);
+    if (!conv || conv.archived || conv.pinned || conv.starred || conv.runState !== 'idle') continue;
+    if (!isCompactor && !(archiveAdvisors && isAdv)) continue;
+    if (isCompactor && (activeTempCompactorIds.has(advId) || compactInFlight.size > 0)) continue;
+
+    const createAgeSec = conv.createTime ? (nowMs - Date.parse(conv.createTime)) / 1000 : 9999;
+    if (createAgeSec < 45) continue;
+    const idleAgeSec = conv.updateTime ? (nowMs - Date.parse(conv.updateTime)) / 1000 : 9999;
+    if (idleAgeSec < minIdleSec) continue;
+
+    const dg = ag.digestTranscript(advId);
+    const rs = ag.inspectUserReplyState(advId);
+    if (dg.hasActiveBgWork || dg.hasActiveTimer || rs.hasUnansweredHumanPost) continue;
+
+    const normalCompleted = dg.found && (dg.verdict === 'finished' || (dg.verdict === 'question' && rs.humanPromptCount <= 1));
+    const staleAborted = (!dg.found || dg.verdict === 'interrupted' || dg.verdict === 'unknown') && idleAgeSec >= (isCompactor ? 120 : 600);
+    if (!normalCompleted && !staleAborted) continue;
+
+    try {
+      await ag.archiveConversation(advId);
+    } catch (err) {
+      if (!isNotFoundError(err)) continue;
+    }
+    const title = conv.title || st?.title || advId;
+    purgeTaskState(advId);
+    archived.push(advId);
+    addEvent('archive', advId, title, isCompactor
+      ? L(`Unbenötigten Compactor-Task automatisch archiviert: ${title}`, `Auto-archived unneeded Compactor task: ${title}`)
+      : L(`Erledigten Berater-Task automatisch archiviert: ${title}`, `Auto-archived finished Advisor task: ${title}`));
+  }
+  return { archived };
 }
 
 function defaultNudge(task) {
@@ -1048,6 +2205,13 @@ export async function askTaskNow(id, { source = 'ui', digest = null, customMessa
     msg = gen.message;
     if (!by) usedBy = gen.by;
   }
+  if (source !== 'ui') {
+    const guard = await shouldDeferAutoPostForUserReply(id, t);
+    if (guard.defer) {
+      saveState(); writeSnapshot();
+      return { id, title, deferred: true, reason: guard.reason };
+    }
+  }
   const res = await ag.sendAsUser(id, safeMessage(msg + FOOTER[activeLang()]));
   const effUpd = upd || cached?.updateTime || t?.lastUpdateTime || null;
   if (t) {
@@ -1111,15 +2275,52 @@ export async function spawnAdvisorForId(id, { model = '', source = 'ui', digest 
   return { id: conv.id, title: conv.title, targetId: id, model: chosenModel };
 }
 
+function buildContinuationNudge(task, incomplete) {
+  const details = (incomplete?.signals || []).slice(0, 3).map((x) => x.detail).filter(Boolean);
+  const sigStr = details.join(' · ');
+  const parts = [sigStr
+    ? L(
+        `Dein letzter Bericht nennt noch offene Punkte/Ziele (${sigStr}). Bitte fahre jetzt direkt und selbstständig mit diesen nächsten Schritten fort, bis das Gesamtziel vollständig erreicht und verifiziert ist.`,
+        `Your last report still lists remaining work/targets (${sigStr}). Please proceed autonomously with these next steps right away until the full goal is achieved and verified.`
+      )
+    : L(
+        'Es sind noch offene Punkte aus deinem letzten Zwischenstand übrig. Bitte fahre selbstständig mit den nächsten Schritten fort.',
+        'Remaining work is still open from your last milestone report. Please continue autonomously with the next steps.'
+      )];
+  if (task?.instructions?.trim()) parts.push(`${L('Vorgaben des Benutzers', 'User instructions')}:\n${task.instructions.trim()}`);
+  if (state?.settings?.globalInstructions?.trim()) parts.push(`${L('Allgemeine Vorgaben', 'Global instructions')}:\n${state.settings.globalInstructions.trim()}`);
+  return parts.join('\n\n');
+}
+
 async function decide(task, conv, digest, { phase = 'normal', canAsk = false, canAdvisor = false } = {}) {
   const hasInstr = Boolean((task.instructions || '').trim() || state.settings.globalInstructions.trim());
-  const heuristic = canAsk && digest.verdict !== 'finished' ? 'ask'
+  const rawFullLast = ag.resolveLastPlannerText(task.id, digest);
+  const incomplete = digest.lastTextTruncated
+    ? ag.detectIncompleteSignals(rawFullLast, {
+        checklistState: digest.checklistState,
+        checklistStepIndex: digest.checklistStepIndex,
+        lastHumanPromptStepIndex: digest.lastHumanPromptStepIndex,
+      })
+    : (digest.incomplete || ag.detectIncompleteSignals(rawFullLast, {
+        checklistState: digest.checklistState,
+        checklistStepIndex: digest.checklistStepIndex,
+        lastHumanPromptStepIndex: digest.lastHumanPromptStepIndex,
+      }));
+
+  const heuristic = (digest.verdict === 'finished' && incomplete.strong)
+    ? (task.keepAlive ? 'continue' : (canAsk ? 'ask' : 'continue'))
+    : canAsk && digest.verdict !== 'finished' ? 'ask'
     : digest.verdict === 'finished' ? 'done'
     : digest.verdict === 'question' ? (hasInstr ? 'continue' : (canAdvisor ? 'advisor' : 'blocked'))
     : (task.keepAlive ? 'continue' : (canAdvisor ? 'advisor' : 'blocked'));
+
   const heurResult = (why) => ({
     verdict: heuristic,
-    message: heuristic === 'ask' ? defaultDiagnosticQuestion(task) : heuristic === 'continue' ? defaultNudge(task) : '',
+    message: heuristic === 'ask'
+      ? defaultDiagnosticQuestion(task)
+      : heuristic === 'continue'
+        ? (incomplete.strong ? buildContinuationNudge(task, incomplete) : defaultNudge(task))
+        : '',
     reason: heuristic === 'blocked' ? L('Agent stellt eine Frage, zu der keine Anweisungen vorliegen.', 'Agent asked a question not covered by your instructions.') : why,
     action: heuristic === 'blocked' ? defaultAttentionAction('blocked', task, digest) : '',
     by: 'heuristic',
@@ -1132,49 +2333,107 @@ async function decide(task, conv, digest, { phase = 'normal', canAsk = false, ca
     ? 'You are AntiDottie, a project manager supervising AI agents inside Antigravity. Reply ONLY with a single JSON object, with no text before or after.'
     : 'Du bist AntiDottie, ein Projektmanager, der KI-Agenten in Antigravity beaufsichtigt. Antworte AUSSCHLIESSLICH mit einem einzigen JSON-Objekt, ohne Erklaerung davor oder danach.';
   const allowed = ['"done"', '"continue"', ...(canAsk ? ['"ask"'] : []), ...(canAdvisor ? ['"advisor"'] : []), '"blocked"'].join('|');
+
+  const nCtx = Number(model.n_ctx || 0);
+  const replyBudget = (nCtx && nCtx < 4096) ? 1800 : (!nCtx || nCtx < 8192) ? 2800 : 3600;
+  const headChars = Math.floor(replyBudget * 0.25);
+  const tailChars = replyBudget - headChars - 50;
+  const maxTokens = (nCtx && nCtx < 4096)
+    ? Math.min(800, Math.max(400, Math.floor(nCtx * 0.35)))
+    : (nCtx && nCtx < 8192)
+      ? Math.min(1000, Math.max(512, Math.floor(nCtx * 0.3)))
+      : 1500;
+
+  const origGoal = ag.readOriginalGoal(task.id, { maxChars: 450, stripEnvelope: true });
+  const latestHuman = digest.lastHumanPrompt && digest.lastHumanPrompt !== origGoal ? clip(digest.lastHumanPrompt, 300) : '';
+  const openItems = incomplete.openChecklistItems || [];
+  const checklistLine = openItems.length
+    ? `${openItems.slice(0, 5).map((x) => `[${x.status}] ${x.title}`).join('; ')}${digest.checklistPossiblyStale ? (isEn ? ' (may be stale — predates latest user message)' : ' (evtl. veraltet — vor letzter Nutzeranfrage)') : ''}`
+    : '';
+  const priorSteps = (digest.priorLines || []).slice(-4);
+  const finalReply = ag.clipHeadTail(rawFullLast, replyBudget, { headChars, tailChars });
+
   const user = isEn ? [
-    `Task title: ${task.title}`,
+    `Task title: ${clip(task.title, 120)}`,
+    `Original goal: ${origGoal || '(unknown)'}`,
+    latestHuman ? `Latest human request: ${latestHuman}` : '',
+    checklistLine ? `Open checklist items: ${checklistLine}` : '',
+    priorSteps.length ? 'Prior steps (before final reply):' : '',
+    ...priorSteps.map((l) => `- ${l}`),
     phase === 'after-ask'
-      ? 'AntiDottie previously asked this task what went wrong or what is open. Here is the task reply and latest steps:'
-      : 'The task stopped (status: idle). Last steps of the agent:',
-    ...digest.lines.map((l) => `- ${l}`),
-    `Heuristic hint: ${digest.verdict === 'finished' ? 'Agent wrote a final response' : digest.verdict === 'question' ? 'Agent asked the user a question' : 'Agent stopped mid-work'}.`,
-    `User instructions for this task: ${task.instructions?.trim() || '(none)'}`,
-    `Global instructions: ${state.settings.globalInstructions.trim() || '(none)'}`,
+      ? 'AntiDottie previously asked this task what went wrong or what is open. Final agent message (head+tail if long):'
+      : 'The task stopped (status: idle). Final agent message (head+tail if long):',
+    finalReply || '(none)',
+    `Heuristic hint: ${digest.verdict === 'finished' ? (incomplete.strong ? 'Agent wrote a milestone report that still lists remaining work/targets' : 'Agent wrote a final response') : digest.verdict === 'question' ? 'Agent asked the user a question' : 'Agent stopped mid-work'}.`,
+    `User instructions for this task: ${clip(task.instructions?.trim() || '(none)', 500)}`,
+    `Global instructions: ${clip(state.settings.globalInstructions.trim() || '(none)', 400)}`,
     '',
     'Decide:',
-    '- "done": Task is fully complete (final summary present, nothing left open).',
-    '- "continue": Work is still open or the agent waits for something already answered/granted in the user instructions. Write "message" as a concise follow-up message to the agent on the user\'s behalf (in English, concrete, max 600 chars) applying the instructions.',
+    '- "done": Task is fully complete — the ORIGINAL goal is achieved, NO open checklist items, NO "Next Push / Next Steps / Remaining / Next Targets" section, and NO unreached target metrics at the end. An intermediate wave/milestone report listing next steps is "continue", NOT "done".',
+    '- "continue": Work is still open, a milestone report lists remaining targets/next steps, or the agent waits for something already answered/granted in the user instructions. Write "message" as a concise concrete follow-up message (in English, max 600 chars) telling the agent to proceed with those exact next targets.',
     ...(canAsk ? ['- "ask": Task ended unexpectedly, had errors, or outcome is unclear — first ask the agent what went wrong, what is blocking it, and what it needs next. Write "message" as a concise diagnostic question (max 500 chars).'] : []),
     ...(canAdvisor ? ['- "advisor": Complex blocker, repeated failure, or peer review needed — start a separate Advisor Antigravity task to read this task\'s transcript and discuss/coordinate a fix with it. Leave "message" empty.'] : []),
     '- "blocked": ONLY use when a human MUST intervene (decision, login/CAPTCHA/payment, or missing permission). Leave "message" empty and fill "action" with 1-2 concrete sentences telling the user EXACTLY what they must do or decide. If the AI can solve it itself, choose "continue", "ask", or "advisor" instead.',
     `Format: {"verdict":${allowed},"reason":"short","message":"...","action":"concrete user step (required if verdict=blocked, else empty)"}`,
-  ].join('\n') : [
-    `Task-Titel: ${task.title}`,
+  ].filter(Boolean).join('\n') : [
+    `Task-Titel: ${clip(task.title, 120)}`,
+    `Urspruengliches Ziel: ${origGoal || '(unbekannt)'}`,
+    latestHuman ? `Letzte Benutzer-Anfrage: ${latestHuman}` : '',
+    checklistLine ? `Offene Checklisten-Punkte: ${checklistLine}` : '',
+    priorSteps.length ? 'Vorherige Schritte (vor letzter Antwort):' : '',
+    ...priorSteps.map((l) => `- ${l}`),
     phase === 'after-ask'
-      ? 'AntiDottie hat diesen Task zuvor gefragt, was schiefgelaufen oder noch offen ist. Hier sind die Antwort und letzten Schritte:'
-      : 'Der Task steht still (Status: idle). Letzte Schritte des Agenten:',
-    ...digest.lines.map((l) => `- ${l}`),
-    `Heuristik-Einschaetzung: ${digest.verdict === 'finished' ? 'Agent hat eine Abschlussantwort geschrieben' : digest.verdict === 'question' ? 'Agent hat dem Benutzer eine Frage gestellt' : 'Agent wurde mitten in der Arbeit unterbrochen'}.`,
-    `Spezielle Anweisungen des Benutzers fuer diesen Task: ${task.instructions?.trim() || '(keine)'}`,
-    `Allgemeine Anweisungen: ${state.settings.globalInstructions.trim() || '(keine)'}`,
+      ? 'AntiDottie hat diesen Task zuvor gefragt, was schiefgelaufen oder noch offen ist. Letzte Agenten-Antwort (Anfang+Ende bei langen Texten):'
+      : 'Der Task steht still (Status: idle). Letzte Agenten-Antwort (Anfang+Ende bei langen Texten):',
+    finalReply || '(keine)',
+    `Heuristik-Einschaetzung: ${digest.verdict === 'finished' ? (incomplete.strong ? 'Agent hat einen Zwischen-/Meilensteinbericht mit offenen Zielen/Schritten geschrieben' : 'Agent hat eine Abschlussantwort geschrieben') : digest.verdict === 'question' ? 'Agent hat dem Benutzer eine Frage gestellt' : 'Agent wurde mitten in der Arbeit unterbrochen'}.`,
+    `Spezielle Anweisungen des Benutzers fuer diesen Task: ${clip(task.instructions?.trim() || '(keine)', 500)}`,
+    `Allgemeine Anweisungen: ${clip(state.settings.globalInstructions.trim() || '(keine)', 400)}`,
     '',
     'Entscheide:',
-    '- "done": Aufgabe ist vollstaendig erledigt (Abschlussbericht vorhanden, nichts offen).',
-    '- "continue": Arbeit ist noch offen oder der Agent wartet auf etwas, das die Anweisungen abdecken. Schreibe "message" als kurze Nachricht an den Agenten (Deutsch, konkret, max. 600 Zeichen).',
+    '- "done": Aufgabe ist vollstaendig erledigt — das URSPRUENGLICHE Ziel ist erreicht, KEINE offenen Checklisten-Punkte, KEIN Abschnitt "Next Push / Next Steps / Naechste Schritte / Offene Punkte / Next Targets" und KEINE unerreichten Zielwerte am Ende. Ein Zwischen-/Wellenbericht mit naechsten Schritten ist "continue", NICHT "done".',
+    '- "continue": Arbeit ist noch offen, ein Zwischenbericht nennt weitere Ziele/Schritte oder der Agent wartet auf etwas, das die Anweisungen abdecken. Schreibe "message" als kurze, konkrete Nachricht (Deutsch, max. 600 Zeichen), die direkt auf die naechsten offenen Ziele eingeht.',
     ...(canAsk ? ['- "ask": Task hat unerwartet gestoppt, hatte Fehler oder ist unklar — frage den Agenten zuerst gezielt, was schiefging, was ihn blockiert und was er als naechstes braucht. Schreibe "message" als kurze Rueckfrage (max. 500 Zeichen).'] : []),
     ...(canAdvisor ? ['- "advisor": Tieferes Problem, Fehleranalyse oder Abstimmung durch einen zweiten Agenten noetig — starte einen neuen Antigravity-Berater-Task, der das Transkript liest und direkt mit diesem Task spricht. "message" leer lassen.'] : []),
     '- "blocked": NUR nutzen, wenn ein Mensch zwingend eingreifen muss (Entscheidung, Login/CAPTCHA/Zahlung oder fehlende Berechtigung). "message" leer lassen und in "action" in 1-2 konkreten Saetzen erklaeren, WAS genau der Benutzer tun oder entscheiden soll. Kann die KI es selbst loesen, waehle stattdessen "continue", "ask" oder "advisor".',
     `Format: {"verdict":${allowed},"reason":"kurz","message":"...","action":"konkreter Schritt fuer den Benutzer (Pflicht bei blocked, sonst leer)"}`,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
   try {
-    const text = await chatLocal(model, [{ role: 'system', content: sys }, { role: 'user', content: user }], { maxTokens: 1500 });
+    const text = await chatLocal(model, [{ role: 'system', content: sys }, { role: 'user', content: user }], { maxTokens, timeoutMs: 45000 });
     const j = extractJson(text);
     const valid = new Set(['done', 'continue', 'blocked', ...(canAsk ? ['ask'] : []), ...(canAdvisor ? ['advisor'] : [])]);
     if (j && valid.has(j.verdict)) {
+      if (j.verdict === 'done' && incomplete.strong) {
+        const sigSummary = incomplete.signals.slice(0, 2).map((x) => x.detail).join('; ');
+        if (task.keepAlive) {
+          return {
+            verdict: 'continue',
+            message: buildContinuationNudge(task, incomplete),
+            reason: clip(`Guardrail overrode premature done (${sigSummary})`, 200),
+            action: '',
+            by: `${model.model_id}+guardrail`,
+          };
+        }
+        if (canAsk) {
+          return {
+            verdict: 'ask',
+            message: defaultDiagnosticQuestion(task),
+            reason: clip(`Guardrail overrode premature done (${sigSummary})`, 200),
+            action: '',
+            by: `${model.model_id}+guardrail`,
+          };
+        }
+        return {
+          verdict: 'continue',
+          message: buildContinuationNudge(task, incomplete),
+          reason: clip(`Guardrail overrode premature done (${sigSummary})`, 200),
+          action: '',
+          by: `${model.model_id}+guardrail`,
+        };
+      }
       let msg = String(j.message || '').trim();
       if (j.verdict === 'ask' && !msg) msg = defaultDiagnosticQuestion(task);
-      if (j.verdict === 'continue' && !msg) msg = defaultNudge(task);
+      if (j.verdict === 'continue' && !msg) msg = incomplete.strong ? buildContinuationNudge(task, incomplete) : defaultNudge(task);
       return { verdict: j.verdict, message: msg, reason: clip(j.reason || '', 200), action: clip(j.action || '', 360), by: model.model_id };
     }
   } catch { /* fall through to heuristic */ }
@@ -1188,7 +2447,7 @@ async function superviseOne(task, conv) {
   const upd = conv?.updateTime || task.lastUpdateTime;
   if (conv && conv.title && conv.title !== '(ohne Titel)') task.title = conv.title;
 
-  if (!conv) { task.status = 'missing'; task.note = L('Task nicht gefunden (archiviert oder gelöscht?).', 'Task not found (archived or deleted?).'); return; }
+  if (!conv) { clearAttention(task); task.status = 'missing'; task.note = L('Task nicht gefunden (archiviert oder gelöscht?).', 'Task not found (archived or deleted?).'); return; }
 
   if (run === 'running') {
     if (prevRun !== 'running') addEvent('running', task.id, task.title, L('Task läuft.', 'Task running.'));
@@ -1206,7 +2465,7 @@ async function superviseOne(task, conv) {
       task.resumedCheckpointIndex = ctxUsage.lastCheckpointStepIndex;
     }
 
-    if (task.autoCompact && !task.compactPending && !task.compactUnsupported && s.mode === 'steer') {
+    if (task.autoCompact && !task.compactPending && s.mode === 'steer') {
       const check = exceedsCompactLimit(task, ctxUsage);
       const sinceCompact = task.lastCompactAt ? (Date.now() - Date.parse(task.lastCompactAt)) / 1000 : 9999;
       if (check.exceeded && ctxUsage.stepIndex !== task.lastCompactStepIndex && sinceCompact >= (s.compactCooldownSec || 300)) {
@@ -1254,38 +2513,7 @@ async function superviseOne(task, conv) {
 
   if (run !== 'idle') { task.status = run; return; }
 
-  const idleCtxUsage = (task.autoCompact || task.compactPending || task.awaitingCompactResume || (task.lastCompactStepIndex !== null && !task.compactUnsupported)) ? readCtx(task.id) : null;
-
-  // Detect if previous /compact was delivered by agentapi as plain chat text (advanced stepIndex without creating a CHECKPOINT)
-  if (
-    task.lastCompactStepIndex !== null &&
-    task.lastCompactAt &&
-    !task.compactUnsupported &&
-    idleCtxUsage &&
-    idleCtxUsage.stepIndex !== null &&
-    idleCtxUsage.stepIndex > task.lastCompactStepIndex &&
-    idleCtxUsage.lastCheckpointStepIndex === (task.lastCompactCheckpointIndex ?? null)
-  ) {
-    const compactWasActive = Boolean(task.autoCompact || task.compactPending || task.awaitingCompactResume);
-    task.compactUnsupported = true;
-    task.awaitingCompactResume = false;
-    task.compactPending = false;
-    if (compactWasActive && digest.verdict !== 'finished') {
-      markNeedsAttention(task, {
-        kind: 'compact_unsupported',
-        reason: L(
-          'Automatisches /compact wurde von agentapi nur als Chat-Text zugestellt (kein Checkpoint) – Auto-Wiederholung gestoppt.',
-          'Automatic /compact was delivered as plain chat text (no checkpoint) — auto-retry paused.'
-        ),
-        action: defaultAttentionAction('compact_unsupported'),
-      });
-      return;
-    }
-    if (!compactWasActive && isOrphanTask(task)) {
-      delete state.tasks[task.id];
-      return;
-    }
-  }
+  const idleCtxUsage = (task.autoCompact || task.compactPending || task.awaitingCompactResume) ? readCtx(task.id) : null;
 
   if (digest.hasActiveBgWork) {
     clearAttention(task);
@@ -1296,20 +2524,36 @@ async function superviseOne(task, conv) {
     return;
   }
 
-  // A. Post-compact auto-continue (runs once per CHECKPOINT after compaction completes)
-  if (task.awaitingCompactResume && idleCtxUsage?.compactedAfterLastPlanner && idleCtxUsage.lastCheckpointStepIndex !== null && idleCtxUsage.lastCheckpointStepIndex !== task.resumedCheckpointIndex) {
+  const baseline = { updateTime: upd, ...ag.inspectUserReplyState(task.id) };
+
+  // A. Post-checkpoint auto-continue (fires after Antigravity's native ~512K CHECKPOINT or manual UI /compact)
+  const shouldAutoResumeCheckpoint = Boolean(
+    task.awaitingCompactResume ||
+    (task.autoCompact && (task.keepAlive || task.compactMode === 'native_guard') && Boolean(s.continueAfterCompact))
+  );
+  if (
+    shouldAutoResumeCheckpoint &&
+    idleCtxUsage?.compactedAfterLastPlanner &&
+    idleCtxUsage.lastCheckpointStepIndex !== null &&
+    idleCtxUsage.lastCheckpointStepIndex !== task.resumedCheckpointIndex
+  ) {
     if (s.mode !== 'steer') {
       task.awaitingCompactResume = false;
       task.resumedCheckpointIndex = idleCtxUsage.lastCheckpointStepIndex;
     } else if (idleAgeSec >= 3) {
+      const preGuard = await shouldDeferAutoPostForUserReply(task.id, task, { baseline });
+      if (preGuard.defer) return;
       try {
-        await ag.sendAsUser(task.id, safeMessage(continueAfterCompactMessage(task) + FOOTER[activeLang()]));
+        const resumeMsg = continueAfterCompactMessage(task, task.compactFocusInstructions || '');
+        await ag.sendAsUser(task.id, safeMessage(resumeMsg + FOOTER[activeLang()]));
         task.awaitingCompactResume = false;
+        task.compactFocusInstructions = '';
         task.resumedCheckpointIndex = idleCtxUsage.lastCheckpointStepIndex;
+        task.compacts = (task.compacts || 0) + 1;
         task.lastNudgeAt = nowIso();
         task.status = 'running';
         clearAttention(task);
-        task.note = L('Nach Komprimierung automatisch fortgesetzt.', 'Auto-continued after compaction.');
+        task.note = L('Nach Checkpoint-Komprimierung automatisch mit Vorgaben fortgesetzt.', 'Auto-continued with instructions after compaction checkpoint.');
         addEvent('nudge', task.id, task.title, task.note);
         return;
       } catch (err) {
@@ -1328,7 +2572,7 @@ async function superviseOne(task, conv) {
     }
   }
 
-  // B. Execute queued non-interrupting compact now that the task is safely idle
+  // B. Execute queued non-interrupting Smart Compaction now that the task is safely idle
   if (task.compactPending) {
     if (idleAgeSec < 4) {
       task.status = 'compact-queued';
@@ -1336,24 +2580,16 @@ async function superviseOne(task, conv) {
     }
     if (s.mode !== 'steer') {
       task.status = 'compact-queued';
-      task.note = L('Modus „Nur beobachten“ – vorgemerktes /compact pausiert.', 'Observe-only mode – queued /compact paused.');
+      task.note = L('Modus „Nur beobachten“ – vorgemerkte Komprimierung pausiert.', 'Observe-only mode – queued compaction paused.');
       return;
     }
     try {
-      await ag.sendAsUser(task.id, '/compact');
-      task.compactPending = false;
-      task.compactUnsupported = false;
-      task.lastCompactAt = nowIso();
-      task.lastCompactStepIndex = idleCtxUsage?.stepIndex ?? null;
-      task.lastCompactCheckpointIndex = idleCtxUsage?.lastCheckpointStepIndex ?? null;
-      task.compacts = (task.compacts || 0) + 1;
-      task.awaitingCompactResume = Boolean(task.compactResumeAfter);
-      task.status = 'compacting';
-      clearAttention(task);
-      task.note = task.awaitingCompactResume
-        ? L('Vorgemerktes /compact gesendet – setzt danach automatisch fort…', 'Queued /compact sent – will auto-continue after compaction…')
-        : L('Vorgemerktes /compact gesendet.', 'Queued /compact sent.');
-      addEvent('compact', task.id, task.title, task.note);
+      await performSmartCompact(task.id, conv, task, idleCtxUsage, {
+        source: 'supervisor-queued',
+        shouldContinue: Boolean(task.compactResumeAfter),
+        focusInstructions: task.compactFocusInstructions || '',
+        forceRollover: Boolean(task.compactForceRollover),
+      });
       return;
     } catch (err) {
       task.compactPending = false;
@@ -1369,7 +2605,7 @@ async function superviseOne(task, conv) {
   }
 
   // C. Idle Autocompact check (runs before keepAlive nudge when idle & threshold exceeded)
-  if (task.autoCompact && !task.compactUnsupported && digest.verdict !== 'finished') {
+  if (task.autoCompact && (digest.verdict !== 'finished' || digest.incomplete?.strong)) {
     const ctxUsage = idleCtxUsage;
     const check = exceedsCompactLimit(task, ctxUsage);
     if (check.exceeded) {
@@ -1377,8 +2613,8 @@ async function superviseOne(task, conv) {
       const threshStr = check.unit === 'tokens' ? `${Math.round(check.value / 1000)}K` : `${check.value}%`;
       if (s.mode !== 'steer') {
         task.note = L(
-          `Modus „Nur beobachten“ – Autocompact-Grenze (${threshStr}) erreicht, kein /compact gesendet.`,
-          `Observe-only mode – Autocompact limit (${threshStr}) reached, no /compact sent.`
+          `Modus „Nur beobachten“ – Autocompact-Grenze (${threshStr}) erreicht, keine Komprimierung gestartet.`,
+          `Observe-only mode – Autocompact limit (${threshStr}) reached, compaction not started.`
         );
       } else if (
         ctxUsage.stepIndex !== task.lastCompactStepIndex &&
@@ -1387,21 +2623,10 @@ async function superviseOne(task, conv) {
       ) {
         const shouldResume = shouldContinueAfterCompact(task, conv, null);
         try {
-          await ag.sendAsUser(task.id, '/compact');
-          task.compactUnsupported = false;
-          task.lastCompactAt = nowIso();
-          task.lastCompactStepIndex = ctxUsage.stepIndex;
-          task.lastCompactCheckpointIndex = ctxUsage.lastCheckpointStepIndex ?? null;
-          task.compacts = (task.compacts || 0) + 1;
-          task.awaitingCompactResume = shouldResume;
-          task.status = 'compacting';
-          clearAttention(task);
-          const usedStr = `${Math.round(ctxUsage.tokens / 1000)}K (${ctxUsage.pct}%)`;
-          task.note = L(
-            `Autocompact ausgelöst bei ${usedStr} (Grenze ${threshStr})${shouldResume ? ' – setzt danach automatisch fort…' : '.'}`,
-            `Autocompact triggered at ${usedStr} (limit ${threshStr})${shouldResume ? ' – will auto-continue after compaction…' : '.'}`
-          );
-          addEvent('compact', task.id, task.title, task.note);
+          await performSmartCompact(task.id, conv, task, ctxUsage, {
+            source: 'autocompact',
+            shouldContinue: shouldResume,
+          });
           return;
         } catch (err) {
           task.lastCompactAt = nowIso();
@@ -1420,9 +2645,21 @@ async function superviseOne(task, conv) {
   if (!task.keepAlive && !task.askOnStop && !task.spawnAdvisor) {
     if (digest.verdict === 'finished') {
       clearAttention(task);
-      task.status = 'finished';
-      task.note = '';
-      if (isOrphanTask(task)) delete state.tasks[task.id];
+      if (digest.incomplete?.strong) {
+        task.status = 'stopped';
+        task.note = L(
+          `Zwischenstand mit offenen Punkten: ${digest.incomplete.signals.slice(0, 2).map((x) => x.detail).join('; ')}`,
+          `Milestone report with remaining work: ${digest.incomplete.signals.slice(0, 2).map((x) => x.detail).join('; ')}`
+        );
+      } else {
+        task.status = 'finished';
+        task.note = '';
+        if (isOrphanTask(task)) delete state.tasks[task.id];
+      }
+      return;
+    }
+    if (task.compactMode === 'native_guard' && task.awaitingCompactResume) {
+      task.status = 'native-compact-guard';
       return;
     }
     if (task.needsAttention && task.status === 'attention' && (task.attentionAction || task.note)) {
@@ -1446,6 +2683,10 @@ async function superviseOne(task, conv) {
   }
 
   // Automatic reaction logic (askOnStop / keepAlive / spawnAdvisor)
+  if (s.deferIfUserReplied && baseline.hasUnansweredHumanPost) {
+    await shouldDeferAutoPostForUserReply(task.id, task, { baseline });
+    return;
+  }
   if (task.judgedUpdateTime === upd && ['finished', 'attention', 'advisor'].includes(task.status)) return;
   if (task.diagState === 'asked' && task.diagAskedUpdateTime === upd) { task.status = 'discussing'; return; }
   if (s.mode !== 'steer') { task.status = 'stopped'; task.note = L('Modus „Nur beobachten“ – keine automatische Nachricht.', 'Observe-only mode – no automatic message sent.'); return; }
@@ -1496,6 +2737,8 @@ async function superviseOne(task, conv) {
     addEvent('finished', task.id, task.title, L(`AntiDottie: erledigt (${d.by}). ${d.reason}`, `AntiDottie: completed (${d.by}). ${d.reason}`));
     return;
   }
+  const postDecideGuard = await shouldDeferAutoPostForUserReply(task.id, task, { baseline });
+  if (postDecideGuard.defer) return;
   if (d.verdict === 'ask' && canAsk) {
     try {
       await askTaskNow(task.id, { source: 'supervisor', digest, customMessage: d.message, upd, by: d.by });
@@ -1591,7 +2834,7 @@ export async function runCommCheck({ force = false, source = 'timer' } = {}) {
 
   const recentCutoff = Date.now() - 2 * 60 * 60 * 1000;
   const pool = listCache.items.filter((c) => {
-    if (!c || c.archived) return false;
+    if (!c || c.archived || isTempCompactor(c)) return false;
     const updMs = Date.parse(c.updateTime || 0) || 0;
     return c.runState === 'running' || Boolean(state.tasks[c.id]) || updMs >= recentCutoff;
   }).slice(0, 15);
@@ -1691,6 +2934,8 @@ export async function runCommCheck({ force = false, source = 'timer' } = {}) {
     }
 
     try {
+      const commGuard = await shouldDeferAutoPostForUserReply(tid, st);
+      if (commGuard.defer) continue;
       if (kind === 'advisor' && st && canAutoSpawnAdvisor(st, conv, conv.updateTime, dg).ok) {
         await spawnAdvisorForId(tid, { source, digest: dg, reason: reason || 'comm-check', upd: conv.updateTime });
         if (state.tasks[tid]) state.tasks[tid].lastCommHelpAt = nowIso();
@@ -1743,7 +2988,7 @@ export async function tick({ force = false } = {}) {
         if (state.settings.autoWatchRunning) {
           const nowMs = Date.now();
           for (const c of listCache.items) {
-            if (!c || c.archived || c.runState !== 'running') continue;
+            if (!c || c.archived || isTempCompactor(c) || c.runState !== 'running') continue;
             if (state.tasks[c.id] || isAdvisorTask(null, c)) continue;
             if ((manualReleaseUntil.get(c.id) || 0) > nowMs) continue;
             try {
@@ -1758,7 +3003,17 @@ export async function tick({ force = false } = {}) {
             continue;
           }
           let conv = null;
-          try { conv = await ag.getConversation(task.id); } catch { conv = byId.get(task.id) || null; }
+          let notFound = false;
+          try {
+            conv = await ag.getConversation(task.id);
+          } catch (err) {
+            if (isNotFoundError(err)) notFound = true;
+            else conv = byId.get(task.id) || null;
+          }
+          if (notFound || (conv && conv.archived)) {
+            purgeTaskState(task.id);
+            continue;
+          }
           try { await superviseOne(task, conv); } catch (err) {
             task.note = `Fehler: ${String(err.message || err).slice(0, 160)}`;
           }
@@ -1766,6 +3021,7 @@ export async function tick({ force = false } = {}) {
             delete state.tasks[task.id];
           }
         }
+        try { await autoArchiveEndedAdvisors(); } catch { /* non-fatal */ }
         try { await swarm.tickSwarms(); } catch { /* non-fatal */ }
         try { await runCommCheck({ force: false, source: 'timer' }); } catch { /* non-fatal */ }
         saveState();
@@ -1799,7 +3055,13 @@ async function processOutbox() {
     try {
       const src = cmd.source || 'tool';
       if (cmd.type === 'send') result = { ok: true, ...(await sendMessage(cmd.taskId, cmd.message, { source: src })) };
-      else if (cmd.type === 'compact') result = { ok: true, ...(await compactTask(cmd.taskId, { source: src, continueAfter: typeof cmd.continueAfter === 'boolean' ? cmd.continueAfter : null })) };
+      else if (cmd.type === 'compact') result = { ok: true, ...(await compactTask(cmd.taskId, {
+        source: src,
+        continueAfter: typeof cmd.continueAfter === 'boolean' ? cmd.continueAfter : null,
+        focusInstructions: cmd.focusInstructions || '',
+        forceRollover: Boolean(cmd.forceRollover),
+        archivePrevious: typeof cmd.archivePrevious === 'boolean' ? cmd.archivePrevious : null,
+      })) };
       else if (cmd.type === 'ask') result = { ok: true, ...(await askTaskNow(cmd.taskId, { source: src, customMessage: cmd.message || '' })) };
       else if (cmd.type === 'advisor') result = { ok: true, ...(await spawnAdvisorForId(cmd.taskId, { model: cmd.model || '', source: src, reason: cmd.reason || '' })) };
       else if (cmd.type === 'start') {
@@ -1844,6 +3106,16 @@ async function processOutbox() {
       } else if (cmd.type === 'refresh') {
         await tick({ force: true });
         result = { ok: true };
+      } else if (cmd.type === 'reload_sidecar') {
+        const reqAgeMs = cmd.requestedAt ? (Date.now() - Number(cmd.requestedAt)) : 0;
+        if (reqAgeMs > 30000) {
+          result = { ok: true, reloading: false, skipped: 'stale' };
+        } else {
+          saveState();
+          writeSnapshot();
+          setTimeout(() => process.exit(0), 250);
+          result = { ok: true, reloading: true };
+        }
       } else result = { ok: false, error: `Unbekannter Befehl: ${cmd.type}` };
     } catch (err) {
       result = { ok: false, error: String(err.message || err) };
@@ -1882,6 +3154,11 @@ export function stopSupervisor() {
 }
 
 export const getSwarmsView = () => swarm.getSwarmsView();
+export const previewSwarmPlan = async ({ goal = '', maxParallel = 4, instructions = '', workspacePath = '' } = {}) => {
+  const cleanGoal = String(goal || '').trim();
+  if (!cleanGoal) throw new Error(L('ToDo-Ziel darf nicht leer sein.', 'ToDo Target cannot be empty.'));
+  return swarm.planWaveSubtasks(cleanGoal, { maxParallel, instructions, workspacePath, wave: 1 });
+};
 export const startSwarm = (opts) => {
   if (opts?.source && opts.source !== 'ui' && state.settings.mode !== 'steer') throw new Error(L('Modus „Nur beobachten“: Swarm-Start ist gesperrt.', 'Observe-only mode: starting swarms is disabled.'));
   return swarm.startSwarm(opts);
@@ -1891,4 +3168,4 @@ export const launchNextWave = (id, subs) => swarm.launchNextWave(id, subs);
 export const archiveSwarmWorkers = (id) => swarm.archiveAllSwarmWorkers(id);
 export const deleteSwarm = (id) => swarm.deleteSwarm(id);
 
-export const _internals = { UUID_RE, ADVISOR_MODELS, DEFAULT_SETTINGS, exceedsCompactLimit, isAdvisorTask, canAutoSpawnAdvisor, buildAdvisorPrompt, continueAfterCompactMessage, shouldContinueAfterCompact, runCommCheck };
+export const _internals = { UUID_RE, ADVISOR_MODELS, DEFAULT_SETTINGS, exceedsCompactLimit, isAdvisorTask, canAutoSpawnAdvisor, buildAdvisorPrompt, continueAfterCompactMessage, shouldContinueAfterCompact, nextRolloverTitle, buildRolloverCheckpointPrompt, buildEvidenceDossier, auditHandoffDeterministic, generateReviewedCompactionHandoff, runCommCheck, decide, buildContinuationNudge, shouldDeferAutoPostForUserReply, autoArchiveEndedAdvisors };

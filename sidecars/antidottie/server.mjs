@@ -9,6 +9,8 @@ import { askLocalLlm, runAgentTask } from '../../scripts/local_runner.mjs';
 import { readPluginVersion, resolvePluginRoot, resolveRuntimeConfig } from '../../scripts/runtime_paths.mjs';
 import { TaskStore } from '../../scripts/task_store.mjs';
 import { loadLlmConfig, probeLocalModel, publicLlmConfig, saveLlmConfig, testLlmConnection } from './local_model.mjs';
+import { classifyUiIntent, suggestAttentionReplies } from './intent_router.mjs';
+import { loadFolderHistory, optimizeTaskPrompt, recordFolderHistory } from './prompt_optimizer.mjs';
 import * as supervisor from './supervisor.mjs';
 import * as ag from './ag_bridge.mjs';
 
@@ -462,10 +464,20 @@ const routes = [
   }) })],
   ['POST', '/api/ag/reset', (d) => ({ ok: supervisor.resetTask(String(d?.id || '')) })],
   ['POST', '/api/ag/send', async (d) => ({ ok: true, ...(await supervisor.sendMessage(String(d?.id || ''), d?.message, { source: 'ui', model: d?.model || '' })) })],
-  ['POST', '/api/ag/compact', async (d) => ({ ok: true, ...(await supervisor.compactTask(String(d?.id || ''), { source: 'ui', continueAfter: typeof d?.continueAfter === 'boolean' ? d.continueAfter : null })) })],
+  ['POST', '/api/ag/compact', async (d) => ({ ok: true, ...(await supervisor.compactTask(String(d?.id || ''), {
+    source: 'ui',
+    continueAfter: typeof d?.continueAfter === 'boolean' ? d.continueAfter : null,
+    focusInstructions: typeof d?.focusInstructions === 'string' ? d.focusInstructions : '',
+    forceRollover: Boolean(d?.forceRollover),
+    archivePrevious: typeof d?.archivePrevious === 'boolean' ? d.archivePrevious : null,
+  })) })],
   ['POST', '/api/ag/ask', async (d) => ({ ok: true, ...(await supervisor.askTaskNow(String(d?.id || ''), { source: 'ui', customMessage: d?.message || '' })) })],
   ['POST', '/api/ag/advisor', async (d) => ({ ok: true, ...(await supervisor.spawnAdvisorForId(String(d?.id || ''), { model: d?.model || '', source: 'ui', reason: d?.reason || '' })) })],
   ['POST', '/api/ag/start', async (d) => {
+    const cfg = loadRuntimeConfig();
+    if (d?.workFolder || d?.toolsFolder) {
+      recordFolderHistory(cfg.dataDir, { workFolder: d?.workFolder || '', toolsFolder: d?.toolsFolder || '' });
+    }
     const conv = await supervisor.startTask({
       title: d?.title, prompt: d?.prompt, model: d?.model || 'flash',
       watch: d?.watch !== false, keepAlive: Boolean(d?.keepAlive),
@@ -481,11 +493,91 @@ const routes = [
   ['POST', '/api/ag/audit', async (d) => await supervisor.auditTasksWithLocalAi(Array.isArray(d?.ids) ? d.ids : [], { source: 'ui', maxBatch: Number(d?.maxBatch) || 15, force: Boolean(d?.force) })],
   ['POST', '/api/ag/comm-check', async () => await supervisor.runCommCheck({ force: true, source: 'ui' })],
   ['GET', '/api/ag/swarms', () => ({ ok: true, ...supervisor.getSwarmsView() })],
-  ['POST', '/api/ag/swarm/start', async (d) => ({ ok: true, swarm: await supervisor.startSwarm({ ...(d || {}), source: 'ui' }) })],
+  ['POST', '/api/ag/swarm/preview', async (d) => ({
+    ok: true,
+    plan: await supervisor.previewSwarmPlan({
+      goal: d?.goal,
+      maxParallel: d?.maxParallel,
+      instructions: d?.instructions,
+      workspacePath: d?.workspacePath,
+    }),
+  })],
+  ['POST', '/api/ag/swarm/start', async (d) => {
+    const cfg = loadRuntimeConfig();
+    if (d?.workspacePath || d?.toolsFolder) {
+      recordFolderHistory(cfg.dataDir, { workFolder: d?.workspacePath || '', toolsFolder: d?.toolsFolder || '' });
+    }
+    return { ok: true, swarm: await supervisor.startSwarm({ ...(d || {}), source: 'ui' }) };
+  }],
   ['POST', '/api/ag/swarm/stop', async (d) => ({ ok: true, swarm: await supervisor.stopSwarm(String(d?.id || ''), { archiveWorkers: d?.archiveWorkers !== false }) })],
   ['POST', '/api/ag/swarm/next', async (d) => ({ ok: true, swarm: await supervisor.launchNextWave(String(d?.id || ''), Array.isArray(d?.subtasks) ? d.subtasks : null) })],
   ['POST', '/api/ag/swarm/archive-workers', async (d) => ({ ok: true, swarm: await supervisor.archiveSwarmWorkers(String(d?.id || '')) })],
   ['POST', '/api/ag/swarm/delete', (d) => ({ ok: supervisor.deleteSwarm(String(d?.id || '')) })],
+  ['GET', '/api/folders/history', (d) => {
+    const cfg = loadRuntimeConfig();
+    return { ok: true, ...loadFolderHistory(cfg.dataDir, parseWorkspaceParam(d?.workspaces)) };
+  }],
+  ['POST', '/api/ag/optimize-prompt', async (d) => {
+    const cfg = loadRuntimeConfig();
+    const lc = loadLlmConfig(cfg.dataDir, { host: cfg.host, port: cfg.port });
+    const modelStatus = await probeLocalModel(lc.host, lc.port, 1500, lc.cloudFallback);
+    const agState = supervisor.getView('', []);
+    const result = await optimizeTaskPrompt({
+      roughPrompt: d?.roughPrompt || '',
+      workFolder: d?.workFolder || '',
+      toolsFolder: d?.toolsFolder || '',
+      swarmMode: Boolean(d?.swarmMode),
+      deepGemini: Boolean(d?.deepGemini),
+      correction: d?.correction || '',
+      previousDraft: d?.previousDraft || '',
+      lang: d?.lang || agState?.settings?.lang || 'de',
+      modelStatus,
+      dataDir: cfg.dataDir,
+    });
+    return { ok: true, result, folders: loadFolderHistory(cfg.dataDir, parseWorkspaceParam(d?.workspaces)) };
+  }],
+  // Adaptive AI-GUI routes (Layer 0 deterministic + Layer 1 fast local/cloud AI)
+  ['POST', '/api/ui/intent', async (d) => {
+    const cfg = loadRuntimeConfig();
+    const lc = loadLlmConfig(cfg.dataDir, { host: cfg.host, port: cfg.port });
+    const useAi = d?.useAi !== false;
+    const modelStatus = useAi ? await probeLocalModel(lc.host, lc.port, 1200, lc.cloudFallback) : null;
+    const agState = supervisor.getView(String(d?.activeId || ''), parseWorkspaceParam(d?.workspaces));
+    let boardProjects = [];
+    try { boardProjects = new TaskStore(cfg.dataDir).getState()?.projects || []; } catch {}
+    const directive = await classifyUiIntent({
+      text: d?.text || '',
+      lang: d?.lang || agState?.settings?.lang || 'de',
+      workspaces: parseWorkspaceParam(d?.workspaces),
+      activeTaskId: String(d?.activeId || ''),
+      agState,
+      boardProjects,
+      modelStatus,
+      useAi,
+    });
+    return { ok: true, directive };
+  }],
+  ['POST', '/api/ag/suggest-replies', async (d) => {
+    const cfg = loadRuntimeConfig();
+    const lc = loadLlmConfig(cfg.dataDir, { host: cfg.host, port: cfg.port });
+    const useAi = d?.useAi !== false;
+    const modelStatus = useAi ? await probeLocalModel(lc.host, lc.port, 1200, lc.cloudFallback) : null;
+    const agState = supervisor.getView(String(d?.id || ''), []);
+    const task = (agState?.tasks || []).find((t) => t.id === String(d?.id || '')) || {
+      id: String(d?.id || ''),
+      title: d?.title || '',
+      attentionKind: d?.attentionKind || '',
+      attentionReason: d?.attentionReason || '',
+      lastExcerpt: d?.lastExcerpt || '',
+    };
+    const out = await suggestAttentionReplies({
+      task,
+      lang: d?.lang || agState?.settings?.lang || 'de',
+      modelStatus,
+      useAi,
+    });
+    return { ok: true, id: task.id, ...out };
+  }],
 ];
 
 const runtimeAtStart = loadRuntimeConfig();

@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "antidottie",
   "displayName": "AntiDottie",
-  "version": "1.2.6",
-  "description": "Local AI Project Manager, 512K Compaction Limit Context Monitor, Multi-Wave Agent Swarm Orchestrator & Antigravity Task Supervisor with non-interrupting Autocompact, configurable local port, and optional Cloud Fallback.",
+  "version": "1.2.12",
+  "description": "Adaptive AI-Driven Local Project Manager, Multi-Stage Gemini Smart Compaction, Optimized Prompt + Swarm Builder, 512K Context Monitor & Antigravity Task Supervisor with configurable local port and optional Cloud Fallback.",
   "author": {
     "name": "Theo Gottwald · SindByte Software",
     "email": "info@it-berater.org",

@@ -201,8 +201,8 @@
     .badge-done, .badge-finished { background: rgba(34, 197, 94, 0.24); color: #bbf7d0; }
     .badge-error, .badge-disabled, .badge-attention, .badge-missing { background: rgba(239, 68, 68, 0.28); color: #fecaca; }
     .badge-cancelled, .badge-stopped { background: rgba(251, 191, 36, 0.2); color: #fde68a; }
-    .badge-nudged, .badge-starting, .badge-idle-wait, .badge-compacting { background: rgba(167, 139, 250, 0.25); color: #ddd6fe; }
-    .badge-compact-queued { background: rgba(245, 158, 11, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); }
+    .badge-nudged, .badge-starting, .badge-idle-wait, .badge-compacting, .badge-compacted { background: rgba(167, 139, 250, 0.25); color: #ddd6fe; }
+    .badge-compact-queued, .badge-native-compact-guard { background: rgba(245, 158, 11, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); }
     .badge-asks { background: rgba(251, 146, 60, 0.25); color: #fed7aa; }
     .badge-discussing { background: rgba(56, 189, 248, 0.22); color: #bae6fd; }
     .badge-advisor { background: rgba(192, 132, 252, 0.25); color: #f3e8ff; }
@@ -282,6 +282,46 @@
     .about-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
     .about-links a { text-decoration: none; }
     .about-update-box { padding: 11px 12px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.38); background: rgba(30, 41, 68, 0.45); }
+    /* Adaptive AI-GUI (Phase 1 + Phase 2) */
+    .intent-card { border-color: rgba(129, 140, 248, 0.45); background: linear-gradient(135deg, rgba(49, 46, 129, 0.18), rgba(17, 24, 39, 0.92)); padding: 11px 13px; margin-bottom: 12px; }
+    .intent-row { display: flex; gap: 8px; align-items: center; }
+    .intent-input { flex: 1 1 auto; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(129, 140, 248, 0.4); border-radius: 9px; padding: 9px 12px; font-size: 13px; color: var(--ad-text); }
+    .intent-input:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18); }
+    .intent-preview { margin-top: 10px; padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(15, 23, 42, 0.72); }
+    .intent-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .intent-why { font-size: 12.5px; color: var(--ad-text-soft); margin-bottom: 8px; line-height: 1.4; }
+    .intent-meta-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .att-deck { border: 1px solid rgba(251, 191, 36, 0.55); background: linear-gradient(135deg, rgba(120, 53, 15, 0.22), rgba(17, 24, 39, 0.95)); }
+    .att-deck-item { padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(251, 191, 36, 0.3); background: rgba(15, 23, 42, 0.7); margin-top: 8px; }
+    .att-deck-item:first-child { margin-top: 0; }
+    .reply-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .reply-chip { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4); color: #e0f2fe; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; cursor: pointer; transition: background .15s, border-color .15s; }
+    .reply-chip:hover { background: rgba(56, 189, 248, 0.28); border-color: #7dd3fc; }
+    .ctx-card.is-crit { border-color: rgba(248, 113, 113, 0.65); box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.2); }
+    .ctx-card.is-warn { border-color: rgba(251, 191, 36, 0.55); }
+    .ctx-card.is-compact-pill { padding: 10px 14px; }
+    .ctx-card.is-compact-pill .ctx-collapsible { display: none; }
+    .drawer-tabs { display: flex; gap: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--ad-border); padding-bottom: 6px; }
+    .drawer-tab { background: transparent; border: 1px solid transparent; color: var(--ad-muted); border-radius: 7px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .drawer-tab.on { background: rgba(99, 102, 241, 0.22); border-color: rgba(129, 140, 248, 0.45); color: #e0e7ff; }
+    .ag-focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+    body.ui-focus .ag-assign-all { display: none; }
+    body.ui-all .ag-focus-bar { display: none; }
+    body.ui-focus .ag-short-id:not(.is-dup) { display: none; }
+    .cleanup-banner { border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(14, 116, 144, 0.16); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .cleanup-bucket { border: 1px solid var(--ad-border); border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; background: rgba(15, 23, 42, 0.45); }
+    .cleanup-bucket summary { cursor: pointer; font-weight: 700; font-size: 13px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .sw-preview-box { margin-top: 10px; padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(129, 140, 248, 0.4); background: rgba(15, 23, 42, 0.65); }
+    .sw-sub-item { border: 1px solid var(--ad-border); border-radius: 8px; padding: 8px 10px; margin-top: 7px; background: rgba(30, 41, 59, 0.55); }
+    .sw-sub-item input { margin-bottom: 5px; font-size: 12.5px; padding: 5px 8px; }
+    .log-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+    .ev.is-clickable { cursor: pointer; }
+    .ev.is-clickable:hover { background: rgba(99, 102, 241, 0.1); border-radius: 8px; }
+    .opt-task-card { border-color: rgba(56, 189, 248, 0.42); background: linear-gradient(135deg, rgba(14, 116, 144, 0.14), rgba(17, 24, 39, 0.94)); }
+    .opt-findings { margin: 6px 0 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.28); background: rgba(15, 23, 42, 0.65); font-size: 12px; color: var(--ad-text-soft); }
+    .opt-findings ul { margin: 4px 0 0 16px; padding: 0; }
+    .opt-findings li { margin-bottom: 3px; }
+    .opt-swarm-suggest { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(251, 191, 36, 0.45); background: rgba(120, 53, 15, 0.2); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -299,6 +339,10 @@
         </div>
       </div>
       <div class="header-actions">
+        <div class="seg seg-sm" id="ui-mode-seg" role="group" aria-label="UI Density">
+          <button type="button" data-uimode="focus" id="btn-ui-focus" class="on">✨ Focus</button>
+          <button type="button" data-uimode="all" id="btn-ui-all">All</button>
+        </div>
         <div class="seg seg-sm" id="lang-seg" role="group" aria-label="Language">
           <button type="button" data-lang="de">DE</button>
           <button type="button" data-lang="en">EN</button>
@@ -320,7 +364,7 @@
               <circle cx="64" cy="64" r="14" fill="#4ade80"/>
             </svg>
             <h2 class="card-title" id="about-title" style="margin:0;">AntiDottie</h2>
-            <span class="stat" id="about-ver-pill" style="padding:2px 8px;font-size:11px;">v1.2.6</span>
+            <span class="stat" id="about-ver-pill" style="padding:2px 8px;font-size:11px;">v1.2.12</span>
           </div>
           <button type="button" class="btn btn-sm" id="btn-about-close" aria-label="Close">✕</button>
         </div>
@@ -330,7 +374,7 @@
           <a class="btn btn-sm btn-primary" id="about-link-product" href="https://smart-ai-robot.com/ge/software/antidottie/index.html" target="_blank" rel="noopener noreferrer">🌐 AntiDottie Website</a>
           <a class="btn btn-sm" id="about-link-home" href="https://smart-ai-robot.com/" target="_blank" rel="noopener noreferrer">🏠 smart-ai-robot.com</a>
           <a class="btn btn-sm" id="about-link-docs" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html" target="_blank" rel="noopener noreferrer">📖 Feature Handbook</a>
-          <a class="btn btn-sm" id="about-link-biz" href="https://www.smart-package.com/de/softwareshop.html" target="_blank" rel="noopener noreferrer">💼 Business License</a>
+          <a class="btn btn-sm" id="about-link-contribute" href="https://github.com/theogottwald/antidottie" target="_blank" rel="noopener noreferrer">🤝 Contribute on GitHub</a>
         </div>
         <div class="about-update-box">
           <div class="ctx-top" style="margin-bottom:6px;">
@@ -429,10 +473,27 @@
       <button type="button" class="btn btn-sm btn-primary" id="btn-reload-ui">Reload now</button>
     </div>
 
-    <details class="help-box" id="help-box" open>
+    <details class="help-box" id="help-box">
       <summary id="help-summary">How AntiDottie works</summary>
       <ol id="help-steps"></ol>
     </details>
+
+    <div class="card intent-card" id="intent-bar-card">
+      <div class="intent-row">
+        <input id="intent-input" class="intent-input" type="text" autocomplete="off" placeholder="✨ Tell AntiDottie what you want to achieve…">
+        <button type="button" class="btn btn-sm btn-primary" id="btn-intent-go">✨ Route</button>
+        <button type="button" class="btn btn-sm hidden" id="btn-intent-clear" aria-label="Clear">✕</button>
+      </div>
+      <div class="intent-preview hidden" id="intent-preview">
+        <div class="intent-preview-head">
+          <strong id="intent-preview-title" style="font-size:13px;"></strong>
+          <span class="stat" id="intent-preview-by" style="padding:1px 8px;font-size:11px;"></span>
+        </div>
+        <div class="intent-why" id="intent-preview-why"></div>
+        <div class="intent-meta-pills" id="intent-preview-pills"></div>
+        <div class="actions-bar" style="margin-top:0;" id="intent-preview-actions"></div>
+      </div>
+    </div>
 
     <div class="tabs" role="tablist">
       <button type="button" class="tab-btn active" data-tab="ag-tab" role="tab"><span id="lbl-tab-ag">① Antigravity Tasks</span> <span class="tab-count alert hidden" id="ag-attention-count">0</span><span class="tab-count" id="ag-managed-count">0</span></button>
@@ -446,6 +507,98 @@
     <section id="ag-tab">
       <div class="notice notice-err hidden" id="ag-unavailable"></div>
 
+      <details class="card opt-task-card" id="opt-task-card">
+        <summary style="cursor:pointer;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span id="opt-card-summary">✨ Start New Task with Optimized Prompt</span>
+          <span class="stat" style="padding:1px 8px;font-size:11px;" id="opt-card-badge">AI Study + Swarm</span>
+        </summary>
+        <div style="margin-top:10px;">
+          <div class="row" style="margin-bottom:8px;">
+            <div>
+              <label for="opt-work-sel" class="muted" id="opt-work-lbl">Workfolder (Target Project)</label>
+              <select id="opt-work-sel" style="margin-bottom:4px;"></select>
+              <input id="opt-work-custom" type="text" placeholder="C:/Projects/MyApp" style="font-size:12px;padding:5px 8px;">
+            </div>
+            <div>
+              <label for="opt-tools-sel" class="muted" id="opt-tools-lbl">Tools / Reference Folder (optional)</label>
+              <select id="opt-tools-sel" style="margin-bottom:4px;"></select>
+              <input id="opt-tools-custom" type="text" placeholder="C:/Tools/Toolbox (optional)" style="font-size:12px;padding:5px 8px;">
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="opt-rough-prompt" id="opt-rough-lbl">Your rough prompt / goal</label>
+            <textarea id="opt-rough-prompt" rows="3" placeholder="Describe what you want to build, fix, or analyze — AntiDottie will study the folders and craft a sharp, verified prompt…"></textarea>
+          </div>
+          <div class="row-tight" style="margin-bottom:8px;flex-wrap:wrap;gap:10px;">
+            <label class="chk-item" style="margin:0;"><input type="checkbox" id="opt-swarm"> <span id="opt-swarm-lbl">🐝 Swarm Mode (split into parallel subtasks)</span></label>
+            <label class="chk-item" style="margin:0;"><input type="checkbox" id="opt-deep-gemini"> <span id="opt-deep-lbl">✨ Deep Gemini Pro study</span></label>
+            <div class="row-tight" style="margin-left:auto;">
+              <span class="muted" style="font-size:12px;" id="opt-model-lbl">Model:</span>
+              <select id="opt-model" style="width:auto;max-width:200px;padding:4px 8px;font-size:12px;"></select>
+            </div>
+          </div>
+          <div class="row-tight" style="margin-bottom:10px;flex-wrap:wrap;gap:10px;">
+            <label class="chk-item" style="margin:0;"><input type="checkbox" id="opt-keep"> <span id="opt-keep-lbl">⟳ Keep running</span></label>
+            <label class="chk-item" style="margin:0;"><input type="checkbox" id="opt-compact" checked> <span id="opt-compact-lbl">🗜 Autocompact</span></label>
+            <label class="chk-item" style="margin:0;"><input type="checkbox" id="opt-ask"> <span id="opt-ask-lbl">💬 Ask on stop</span></label>
+            <label class="chk-item" style="margin:0;"><input type="checkbox" id="opt-advisor"> <span id="opt-advisor-lbl">🤝 Advisor</span></label>
+          </div>
+          <div class="actions-bar" style="margin-top:0;">
+            <button type="button" class="btn btn-primary" id="btn-opt-run" disabled>🧠 Study Folders &amp; Optimize Prompt</button>
+            <span class="run-hint" id="opt-status-hint"></span>
+          </div>
+
+          <div class="hidden" id="opt-review-box" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--ad-border);">
+            <div class="ctx-top" style="margin-bottom:6px;">
+              <strong style="font-size:13.5px;" id="opt-review-head">📋 Review &amp; Refine Optimized Prompt</strong>
+              <span class="stat" id="opt-by" style="padding:1px 8px;font-size:11px;"></span>
+            </div>
+            <div class="opt-findings hidden" id="opt-findings"></div>
+            <div class="opt-swarm-suggest hidden" id="opt-swarm-suggest">
+              <span id="opt-swarm-suggest-txt">💡 Multi-part project detected — Swarm Mode recommended.</span>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-opt-enable-swarm">🐝 Enable Swarm Split</button>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="opt-title" class="muted" id="opt-title-lbl">Task / Swarm Title</label>
+              <input id="opt-title" maxlength="120">
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="opt-final-prompt" class="muted" id="opt-final-lbl">Optimized Prompt (editable before sending)</label>
+              <textarea id="opt-final-prompt" rows="8"></textarea>
+            </div>
+            <div class="row-tight" style="margin-bottom:10px;">
+              <input id="opt-correction" type="text" placeholder="Want a tweak? e.g. 'keep v1 compatible, skip UI tests'" style="flex:1 1 200px;font-size:12.5px;padding:6px 9px;">
+              <button type="button" class="btn btn-sm" id="btn-opt-refine">↻ Re-optimize</button>
+            </div>
+
+            <div class="sw-preview-box hidden" id="opt-swarm-box" style="margin-bottom:10px;">
+              <div class="ctx-top" style="margin-bottom:6px;">
+                <strong style="font-size:13px;" id="opt-swarm-box-head">🐝 Planned Wave-1 Subtasks (editable)</strong>
+                <div class="row-tight">
+                  <span class="muted" style="font-size:11.5px;" id="opt-waves-lbl">Max waves:</span>
+                  <input type="number" id="opt-max-waves" min="1" max="10" value="3" style="width:58px;padding:3px 6px;font-size:12px;">
+                  <button type="button" class="btn btn-sm" id="btn-opt-add-sub">＋ Subtask</button>
+                </div>
+              </div>
+              <div id="opt-subtasks-list"></div>
+            </div>
+
+            <div class="actions-bar" style="margin-top:0;">
+              <button type="button" class="btn btn-primary" id="btn-opt-launch">🚀 Start Optimized Task</button>
+              <button type="button" class="btn btn-sm btn-link" id="btn-opt-reset">Reset</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="card att-deck hidden" id="att-focus-deck">
+        <div class="ctx-top" style="margin-bottom:4px;">
+          <h2 class="card-title" style="margin:0;"><span id="att-deck-title">⚠ Needs You Now</span></h2>
+          <span class="stat" id="att-deck-count" style="padding:2px 8px;font-size:11px;">0</span>
+        </div>
+        <div id="att-deck-list"></div>
+      </div>
+
       <div class="card ctx-card" id="ctx-card">
         <div class="ctx-top">
           <h2 class="card-title" style="margin:0;"><span id="ctx-card-title">📊 Current Task Context</span><a class="help-q" data-help-anchor="context-monitor" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#context-monitor" target="_blank" rel="noopener noreferrer">?</a></h2>
@@ -454,14 +607,15 @@
             <button type="button" class="btn btn-sm hidden" id="btn-ctx-sidepane">↗ Open Chat</button>
             <select id="ctx-task-select" style="width:auto;max-width:250px;padding:5px 9px;font-size:12px;" aria-label="Selected task"></select>
             <span id="ctx-run-badge"></span>
+            <button type="button" class="btn btn-sm hidden" id="btn-ctx-expand" title="Toggle compaction controls">⚙</button>
           </div>
         </div>
-        <div class="muted hidden" id="ctx-sidebar-hint" style="font-size:11px;margin:4px 0 6px;"></div>
+        <div class="muted hidden ctx-collapsible" id="ctx-sidebar-hint" style="font-size:11px;margin:4px 0 6px;"></div>
         <div class="ctx-task-row">
           <div class="ctx-task-name" id="ctx-task-name">No task selected</div>
           <div id="ctx-ad-badge"></div>
         </div>
-        <div class="row-tight" style="margin-bottom:8px;">
+        <div class="row-tight ctx-collapsible" style="margin-bottom:8px;">
           <div class="seg seg-sm" id="ctx-limit-seg" role="group" aria-label="Context limit mode">
             <button type="button" data-limit-mode="compaction" id="ctx-lim-compaction" class="on">Compaction Limit</button>
             <button type="button" data-limit-mode="native" id="ctx-lim-native">Native Window</button>
@@ -473,8 +627,8 @@
           <span class="muted" id="ctx-usage-sub"></span>
         </div>
         <div class="ctx-meter-track"><div class="ctx-meter-fill" id="ctx-meter-fill"></div></div>
-        <div class="muted" id="ctx-status-note" style="min-height:16px;"></div>
-        <div class="ctx-controls">
+        <div class="muted ctx-collapsible" id="ctx-status-note" style="min-height:16px;"></div>
+        <div class="ctx-controls ctx-collapsible">
           <label id="ctx-ac-wrap"><input type="checkbox" id="ctx-autocompact"> <span id="ctx-ac-lbl">🗜 Autocompact</span><a class="help-q" data-help-anchor="autocompact" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#autocompact" target="_blank" rel="noopener noreferrer">?</a></label>
           <div class="row-tight">
             <select id="ctx-unit" style="width:auto;min-width:155px;padding:5px 9px;font-size:12px;"></select>
@@ -484,10 +638,10 @@
           <label id="ctx-continue-wrap"><input type="checkbox" id="ctx-continue" checked> <span id="ctx-continue-lbl">▶ Continue after compact</span><a class="help-q" data-help-anchor="context-monitor" data-help-tip="continueCompact" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#context-monitor" target="_blank" rel="noopener noreferrer">?</a></label>
           <button type="button" class="btn btn-primary btn-sm" id="btn-ctx-compact">🗜 Compact now</button>
         </div>
-        <div class="muted" id="ctx-safe-hint" style="margin-top:8px;"></div>
+        <div class="muted ctx-collapsible" id="ctx-safe-hint" style="margin-top:8px;"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sv-card">
         <h2 class="card-title"><span id="sv-title">Supervision</span><a class="help-q" data-help-anchor="mode-observe-steer" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#mode-observe-steer" target="_blank" rel="noopener noreferrer">?</a></h2>
         <p class="card-desc" id="sv-desc">AntiDottie periodically checks the Antigravity tasks you mark below. Unchecked tasks are never touched.</p>
         <div class="row-tight" style="justify-content:space-between;">
@@ -505,6 +659,8 @@
         <div class="stat-row" id="ag-stats" style="margin-top:10px;"></div>
         <div class="sv-auto-bar" id="sv-auto-bar">
           <label class="chk-item" style="margin:0;"><input type="checkbox" id="sv-auto-watch"><span id="sv-auto-watch-lbl">Auto-supervise all running tasks</span><a class="help-q" data-help-anchor="auto-watch" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#auto-watch" target="_blank" rel="noopener noreferrer">?</a></label>
+          <label class="chk-item" style="margin:0;"><input type="checkbox" id="sv-defer-user-reply" checked><span id="sv-defer-user-reply-lbl">Don’t post if I already replied</span><a class="help-q" data-help-anchor="defer-user-reply" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#defer-user-reply" target="_blank" rel="noopener noreferrer">?</a></label>
+          <label class="chk-item" style="margin:0;"><input type="checkbox" id="sv-auto-archive-advisors"><span id="sv-auto-archive-advisors-lbl">Auto-archive finished Advisors &amp; Compactors</span><a class="help-q" data-help-anchor="auto-archive-advisors" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#auto-archive-advisors" target="_blank" rel="noopener noreferrer">?</a></label>
           <label class="chk-item" style="margin:0;"><input type="checkbox" id="sv-comm-check"><span id="sv-comm-check-lbl">10-min communication check</span><a class="help-q" data-help-anchor="comm-check" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#comm-check" target="_blank" rel="noopener noreferrer">?</a></label>
           <button type="button" class="btn btn-sm" id="btn-comm-check-now">🔗 Check now</button>
           <span class="muted" id="sv-comm-last" style="font-size:11px;"></span>
@@ -558,9 +714,11 @@
           <label class="chk-item" style="margin:0;"><input type="checkbox" id="ag-select-all"> <span id="ag-select-all-lbl">Select all visible</span></label>
           <button type="button" class="btn btn-sm" id="btn-select-finished">✓ Select finished (0)</button>
           <button type="button" class="btn btn-sm btn-primary" id="btn-ai-audit">🔍 Check with local AI</button>
+          <button type="button" class="btn btn-sm" id="btn-cleanup-lens">🧹 Cleanup Lens</button>
           <a class="help-q" data-help-anchor="sidebar-cleanup" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#sidebar-cleanup" target="_blank" rel="noopener noreferrer">?</a>
           <span class="muted" id="ag-list-info"></span>
         </div>
+        <div class="cleanup-banner hidden" id="cleanup-lens-bar"></div>
         <div class="audit-banner hidden" id="ag-audit-banner"></div>
         <div class="bulkbar hidden" id="ag-bulkbar">
           <strong><span id="ag-sel-count">0</span> <span id="ag-sel-lbl">selected:</span></strong>
@@ -613,23 +771,43 @@
       <div class="card" id="swarm-create-card">
         <h2 class="card-title"><span id="sw-title">🐝 Agent Swarm Orchestrator</span><a class="help-q" data-help-anchor="swarm" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></h2>
         <p class="card-desc" id="sw-desc">Give AntiDottie one ToDo Target: it starts a Main Coordinator Task, splits the target into disjoint parallel subtasks, waits until all finish, automatically closes/archives finished subtasks, collects results back to the Main Task, and launches follow-up waves if needed.</p>
-        <div class="field"><label for="sw-name" id="sw-name-lbl">Swarm Title (optional)</label><input id="sw-name" maxlength="120" placeholder="e.g. Refactor & Verify Auth Module"></div>
         <div class="field"><label for="sw-goal" id="sw-goal-lbl">ToDo Target</label><textarea id="sw-goal" rows="4" placeholder="Describe the overall goal or bullet list of deliverables…"></textarea></div>
         <div class="field"><label for="sw-ws" id="sw-ws-lbl">Workspace (optional)</label><select id="sw-ws"></select></div>
-        <div class="row">
-          <div><label for="sw-main-model" class="muted"><span id="sw-main-model-lbl">Main Task Model</span><a class="help-q" data-help-anchor="swarm" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><select id="sw-main-model"></select></div>
-          <div><label for="sw-worker-model" class="muted"><span id="sw-worker-model-lbl">Parallel Worker Model</span><a class="help-q" data-help-anchor="swarm" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><select id="sw-worker-model"></select></div>
+        <details id="sw-tuning-box" style="margin-bottom:10px;">
+          <summary style="cursor:pointer;font-weight:600;font-size:12.5px;color:var(--ad-text-soft);" id="sw-tuning-summary">⚙ Swarm tuning (defaults: Pro + 4× Flash, auto-archive)</summary>
+          <div style="margin-top:10px;">
+            <div class="field"><label for="sw-name" id="sw-name-lbl">Swarm Title (optional)</label><input id="sw-name" maxlength="120" placeholder="e.g. Refactor & Verify Auth Module"></div>
+            <div class="row">
+              <div><label for="sw-main-model" class="muted"><span id="sw-main-model-lbl">Main Task Model</span><a class="help-q" data-help-anchor="swarm" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><select id="sw-main-model"></select></div>
+              <div><label for="sw-worker-model" class="muted"><span id="sw-worker-model-lbl">Parallel Worker Model</span><a class="help-q" data-help-anchor="swarm" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><select id="sw-worker-model"></select></div>
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <div><label for="sw-max-parallel" class="muted"><span id="sw-max-parallel-lbl">Max Parallel Agents (1–8)</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swMaxParallel" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><input type="number" id="sw-max-parallel" min="1" max="8" value="4"></div>
+              <div><label for="sw-max-waves" class="muted"><span id="sw-max-waves-lbl">Max Swarm Waves (1–10)</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swMaxWaves" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><input type="number" id="sw-max-waves" min="1" max="10" value="3"></div>
+            </div>
+            <div class="chk-row" style="margin-top:10px;">
+              <label class="chk-item"><input type="checkbox" id="sw-auto-next" checked><span><span id="sw-auto-next-lbl">Auto-start next wave</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swAutoNext" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a><span class="chk-sub" id="sw-auto-next-sub">Automatically spawns follow-up waves when the Main Task finds remaining work.</span></span></label>
+              <label class="chk-item"><input type="checkbox" id="sw-auto-archive" checked><span><span id="sw-auto-archive-lbl">Auto-close &amp; archive finished subtasks</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swAutoArchive" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a><span class="chk-sub" id="sw-auto-archive-sub">Archives completed worker chats after collecting results so the sidebar stays clean.</span></span></label>
+            </div>
+            <div class="field" style="margin-top:8px;margin-bottom:0;"><label for="sw-instr" id="sw-instr-lbl">Shared instructions (optional)</label><textarea id="sw-instr" rows="2"></textarea></div>
+          </div>
+        </details>
+        <div class="sw-preview-box hidden" id="sw-plan-preview">
+          <div class="ctx-top" style="margin-bottom:4px;">
+            <strong style="font-size:13px;" id="sw-preview-title">🧠 Wave-1 Plan Preview</strong>
+            <div class="row-tight">
+              <span class="stat" id="sw-preview-by" style="padding:1px 8px;font-size:11px;"></span>
+              <button type="button" class="btn btn-sm" id="btn-sw-preview-close">✕</button>
+            </div>
+          </div>
+          <div class="muted" id="sw-preview-summary" style="font-size:12px;margin-bottom:6px;"></div>
+          <div id="sw-preview-list"></div>
         </div>
-        <div class="row" style="margin-top:8px;">
-          <div><label for="sw-max-parallel" class="muted"><span id="sw-max-parallel-lbl">Max Parallel Agents (1–8)</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swMaxParallel" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><input type="number" id="sw-max-parallel" min="1" max="8" value="4"></div>
-          <div><label for="sw-max-waves" class="muted"><span id="sw-max-waves-lbl">Max Swarm Waves (1–10)</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swMaxWaves" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a></label><input type="number" id="sw-max-waves" min="1" max="10" value="3"></div>
+        <div class="actions-bar">
+          <button type="button" class="btn" id="btn-sw-preview" disabled>🧠 Preview Wave-1 Plan</button>
+          <button type="button" class="btn btn-primary" id="btn-sw-start" disabled>🐝 Start Agent Swarm</button>
+          <span class="run-hint" id="sw-start-hint"></span>
         </div>
-        <div class="chk-row" style="margin-top:10px;">
-          <label class="chk-item"><input type="checkbox" id="sw-auto-next" checked><span><span id="sw-auto-next-lbl">Auto-start next wave</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swAutoNext" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a><span class="chk-sub" id="sw-auto-next-sub">Automatically spawns follow-up waves when the Main Task finds remaining work.</span></span></label>
-          <label class="chk-item"><input type="checkbox" id="sw-auto-archive" checked><span><span id="sw-auto-archive-lbl">Auto-close &amp; archive finished subtasks</span><a class="help-q" data-help-anchor="swarm" data-help-tip="swAutoArchive" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#swarm" target="_blank" rel="noopener noreferrer">?</a><span class="chk-sub" id="sw-auto-archive-sub">Archives completed worker chats after collecting results so the sidebar stays clean.</span></span></label>
-        </div>
-        <div class="field" style="margin-top:8px;"><label for="sw-instr" id="sw-instr-lbl">Shared instructions (optional)</label><textarea id="sw-instr" rows="2"></textarea></div>
-        <div class="actions-bar"><button type="button" class="btn btn-primary" id="btn-sw-start" disabled>🐝 Start Agent Swarm</button><span class="run-hint" id="sw-start-hint"></span></div>
       </div>
       <div class="card">
         <div class="job-head" style="margin-bottom:10px;">
@@ -675,7 +853,7 @@
       </div>
     </section>
 
-    <!-- ③ Projects & Board -->
+    <!-- ④ Projects & Board -->
     <section id="board-tab" class="hidden">
       <div class="card">
         <h2 class="card-title"><span id="b-title">Manage Projects &amp; Tasks Manually</span><a class="help-q" data-help-anchor="ask-board-log" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#ask-board-log" target="_blank" rel="noopener noreferrer">?</a></h2>
@@ -702,11 +880,22 @@
       </div>
     </section>
 
-    <!-- ④ Activity Log -->
+    <!-- ⑤ Activity Log -->
     <section id="log-tab" class="hidden">
       <div class="card">
         <h2 class="card-title"><span id="log-title">Supervision Activity Log</span><a class="help-q" data-help-anchor="ask-board-log" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html#ask-board-log" target="_blank" rel="noopener noreferrer">?</a></h2>
         <p class="card-desc" id="log-desc">Everything AntiDottie observed and did in your Antigravity tasks — newest first.</p>
+        <div class="log-filters">
+          <div class="seg seg-sm" id="log-filter-seg" role="group" aria-label="Log filter">
+            <button type="button" data-lf="all" class="on">All</button>
+            <button type="button" data-lf="attention">⚠ Attention</button>
+            <button type="button" data-lf="compact">🗜 Compact</button>
+            <button type="button" data-lf="swarm">🐝 Swarms</button>
+            <button type="button" data-lf="audit">🤖 Audit</button>
+            <button type="button" data-lf="error">❌ Errors</button>
+          </div>
+          <input id="log-search" type="search" placeholder="Filter events…" style="flex:1 1 140px;padding:5px 9px;font-size:12px;">
+        </div>
         <div id="ag-events"></div>
       </div>
     </section>
@@ -759,6 +948,7 @@
         helpSummary: 'How AntiDottie works',
         helpSteps: [
           '<strong>Antigravity Tasks:</strong> Pick the tasks AntiDottie should manage — using <strong>Watch</strong>, <strong>Keep running</strong>, <strong>Autocompact</strong>, <strong>Ask on stop</strong>, and/or <strong>Spawn advisor</strong>. Expand “Details” for specific instructions (e.g. granted permissions).',
+          '<strong>Smart Compaction:</strong> Because Antigravity ignores programmatic <code>/compact</code> chat messages, AntiDottie uses a <strong>multi-stage Gemini Handoff Rollover</strong>: isolated temporary Gemini tasks draft, independently review, and refine a verified continuation brief — then archive themselves automatically (with local-AI &amp; deterministic fallback). A fresh <code>[Part N]</code> chat inherits project, working folders, model, settings, artifacts, and transcript link while the old chat is archived (never deleted). Tasks with active <code>/swarm</code>, subagents, or timers stay in-place for native compaction.',
           '<strong>Ask AntiDottie:</strong> Give your local model direct tasks (e.g. “Keep all running tasks going”).',
           '<strong>Board &amp; Log:</strong> Manage your local projects and inspect everything AntiDottie did in your tasks.',
         ],
@@ -793,6 +983,8 @@
         svGlobalPh: 'e.g. Work autonomously, do not ask follow-up questions, and finish with a short summary.',
         svGrace: 'Wait after idle (sec)', svCooldown: 'Cooldown between messages (sec)', svMax: 'Max follow-ups without progress', svInterval: 'Check interval (sec)',
         svCommMin: 'Comm check (min)', svAutoWatchLbl: 'Auto-supervise all running tasks', svCommCheckLbl: '10-min communication check',
+        svDeferUserReplyLbl: 'Don’t post if I already replied', svDeferUserReplyOn: 'Pre-send reply check enabled ✓', svDeferUserReplyOff: 'Pre-send reply check disabled',
+        svAutoArchiveAdvisorsLbl: 'Auto-archive finished Advisors & Compactors', svAutoArchiveAdvisorsOn: 'Auto-archive finished Advisor & Compactor tasks enabled ✓', svAutoArchiveAdvisorsOff: 'Auto-archive finished Advisor & Compactor tasks disabled',
         btnCommCheckNow: '🔗 Check now', svAutoWatchOn: 'Auto-supervise running tasks enabled ✓', svAutoWatchOff: 'Auto-supervise disabled',
         svCommCheckOn: 'Periodic communication check enabled ✓', svCommCheckOff: 'Periodic communication check disabled',
         svCommLast: (s) => s ? `Last check: ${s}` : '', commCheckDone: (c, a) => !c ? '0 running/managed tasks active — nothing to check.' : a ? `Checked ${c} tasks · helped ${a} ✓` : `Checked ${c} active tasks · all clear ✓`,
@@ -871,16 +1063,18 @@
         sendLbl: '<strong>Send message</strong> (as you, into this task):', sendPh: 'e.g. Please continue with step 3.', sendBtn: '✉ Send', sendEmpty: 'Enter a message first.', sentToast: 'Message sent ✓',
         lastReply: 'Last agent reply:', openInAg: '↗ Open in Antigravity', openAgErr: 'Only available inside the Antigravity panel.',
         watchChk: '👁 Watch', keepChk: '⟳ Keep running', compactChk: '🗜 Autocompact', askChk: '💬 Ask on stop', advisorChk: '🤝 Spawn advisor',
-        compactDetailsLbl: '<strong>Autocompact limit</strong> — auto-sends <code>/compact</code> when idle context reaches this size:',
-        compactSave: 'Save threshold', compactSaved: 'Autocompact threshold saved ✓', compactNow: '🗜 Compact now', compactQueuedBtn: '⏳ Queue compact', compactSent: 'Sent /compact ✓',
+        compactDetailsLbl: '<strong>Autocompact limit</strong> — performs non-interrupting Smart Compaction when idle context reaches this size:',
+        compactSave: 'Save threshold', compactSaved: 'Autocompact threshold saved ✓', compactNow: '🗜 Compact now', compactQueuedBtn: '⏳ Queue compact', compactSent: 'Smart compaction complete ✓',
+        compactRolloverToast: (title) => `🗜 Smart compacted → continued in ${title || 'fresh chat'} ✓`,
+        compactGuardToast: '🛡 Active swarm/subagent: in-place ~512K guard armed & /compact copied to clipboard',
         ctxCardTitle: '📊 Current Task Context', ctxPinnedBadge: '📌 Active chat', ctxWorkspaceBadge: '📁 Workspace', ctxOpenChatBtn: '↗ Open Chat', ctxSidebarHint: 'Sidebar mode: auto-matched by workspace · For exact chat lock, open AntiDottie via “+” in the right side pane.', ctxNoTask: 'No Antigravity task loaded yet', ctxNoTelemetry: 'No token usage recorded yet',
         ctxLimCompaction: 'Compaction Limit', ctxLimNative: 'Native Window',
         ctxLimCompactionHint: 'Antigravity auto-compaction ceiling (recommended)', ctxLimNativeHint: 'Full native model context window',
         ctxUsageStr: (used, lim, pct) => `${used} / ${lim} (${pct}%)`,
         ctxSubStr: (free, model, cps) => `${free} free` + (model ? ` · ${model}` : '') + (cps ? ` · ${cps} compact(s)` : ''),
         ctxContinueLbl: '▶ Continue after compact', ctxQueuedToast: '⏳ Compact queued – will run cleanly at next pause', ctxResumeSaved: 'Auto-continue setting saved ✓',
-        ctxSafeHint: 'Never interrupts a running task: if the task is running, compacting queues until it pauses and then sends continue automatically.',
-        btnSaveShort: 'Save', svContinueCompactLbl: 'Auto-continue tasks after /compact', svContinueCompactSub: 'Sends a resume command once compaction finishes when the task was active.',
+        ctxSafeHint: 'Never interrupts a running task: queues while running, uses multi-stage Gemini review to roll standalone chats into a fresh [Part N] continuation (archiving old & temp compactor chats), and protects live /swarm sessions in-place.',
+        btnSaveShort: 'Save', svContinueCompactLbl: 'Auto-continue tasks after Smart Compaction', svContinueCompactSub: 'Resumes the fresh [Part N] continuation chat (or native-guarded chat) automatically when the task was active.',
         askNowBtn: '💬 Ask what’s wrong', askNowSent: 'Diagnostic question sent ✓',
         advisorNowBtn: '🤝 Spawn advisor now', advisorNowSent: 'Advisor task started ✓',
         openAdvisorBtn: '↗ Open advisor',
@@ -888,7 +1082,7 @@
         toggleClose: '▲ Hide details', toggleWithInstr: '▼ Details (instructions set)', toggleOpen: '▼ Details & instructions',
         updatedRel: (r) => `updated ${r}`, relJust: 'just now', relMin: (m) => `${m}m ago`, relHr: (h) => `${h}h ago`, relDay: (d) => `${d}d ago`,
         runRunning: 'Running', runIdle: 'Idle',
-        adStatus: { running: 'Running', waiting: 'Waiting (timer/bg)', stopped: 'Stopped', finished: 'Finished', nudged: 'Nudged', attention: 'Needs you', asks: 'Waiting for you', compacting: 'Compacting…', 'compact-queued': 'Compact queued', discussing: 'Discussing', advisor: 'Advisor started', 'idle-wait': 'Waiting…', starting: 'Starting…', missing: 'Not found' },
+        adStatus: { running: 'Running', waiting: 'Waiting (timer/bg)', stopped: 'Stopped', finished: 'Finished', nudged: 'Nudged', attention: 'Needs you', asks: 'Waiting for you', compacting: 'Compacting…', compacted: 'Compacted', 'compact-queued': 'Compact queued', 'native-compact-guard': 'In-place ~512K guard', discussing: 'Discussing', advisor: 'Advisor started', 'idle-wait': 'Waiting…', starting: 'Starting…', missing: 'Not found' },
         attHead: '⚠ Needs you', attAsksHead: '💬 Agent is waiting for a reply',
         attWhyLbl: 'Why:', attTodoLbl: 'What you can do:',
         attFallbackAction: 'Open the chat ("↗ Open chat") to review the agent’s last message — or click "🤝 Let advisor solve" or "✓ Acknowledge".',
@@ -948,9 +1142,9 @@
         errPrefix: 'Error: ', connErrPrefix: 'Connection error: ',
         btnHelpDocs: '📖 Help', btnAbout: 'ℹ About AntiDottie',
         aboutTitle: 'About AntiDottie',
-        aboutDesc: 'Portable local AI Project Manager, Antigravity Task Supervisor, 512K Context Monitor, and Multi-Wave Agent Swarm Plugin.',
+        aboutDesc: '100% Freeware — Portable local AI Project Manager, Antigravity Task Supervisor, 512K Context Monitor, and Multi-Wave Agent Swarm Plugin.',
         aboutImprintHtml: '<strong>Theo Gottwald · SindByte Software</strong><br>Herrenstr. 11 · 76706 Dettenheim · Germany<br>Phone: <a href="tel:+4972479851112" style="color:#93c5fd;">+49 7247 9851112</a> · Email: <a href="mailto:info@it-berater.org" style="color:#93c5fd;">info@it-berater.org</a>',
-        aboutLinkProduct: '🌐 AntiDottie Website', aboutLinkHome: '🏠 smart-ai-robot.com', aboutLinkDocs: '📖 Feature Handbook', aboutLinkBiz: '💼 Business License',
+        aboutLinkProduct: '🌐 AntiDottie Website', aboutLinkHome: '🏠 smart-ai-robot.com', aboutLinkDocs: '📖 Feature Handbook', aboutLinkContribute: '🤝 Contribute on GitHub',
         updBoxTitle: '⬆ Updates & Version Check',
         updPrivacyNote: 'Checks https://smart-ai-robot.com only when you click — zero automatic background requests.',
         btnCheckUpdate: '🔄 Check for updates', btnCheckUpdateBusy: 'Checking…',
@@ -961,13 +1155,15 @@
         updErr: (e) => `Update check failed: ${e}`,
         helpTips: {
           'port-cloud': 'Configure local Port 8080 (Basalt, LM Studio, Ollama) and an optional Cloud Fallback when offline. Click ? for full guide.',
-          'context-monitor': 'Shows live token usage (512K Compaction Limit vs 1.05M Native Window) and safe non-interrupting /compact. Click ? for full guide.',
-          'mode-observe-steer': 'Observe only = read-only log. Steer = AntiDottie may resume stopped tasks and trigger /compact cleanly. Click ? for full guide.',
+          'context-monitor': 'Shows live token usage (512K Compaction Limit vs 1.05M Native Window) and triggers non-interrupting Smart Compaction (multi-stage Gemini handoff rollover). Click ? for full guide.',
+          'mode-observe-steer': 'Observe only = read-only log. Steer = AntiDottie may resume stopped tasks and run Smart Compaction cleanly. Click ? for full guide.',
           'auto-watch': 'Automatically enrolls newly running non-advisor tasks for supervision (Keep running + Ask + Advisor). Click ? for full guide.',
+          'defer-user-reply': 'Immediately before AntiDottie posts to a task, checks whether you already sent a reply — if so, AntiDottie does not post and waits until the task finishes working on your answer before checking again.',
+          'auto-archive-advisors': 'Automatically archives finished "Advisor:" / "Berater:" peer-review chats and unneeded "Compactor:" helper chats once they are idle and no longer used by the system (pinned/starred chats stay untouched).',
           'comm-check': 'Periodically inspects active tasks together to detect stalled handoffs or unanswered peer questions. Click ? for full guide.',
           'watch': 'Monitors status and token usage in the Activity Log without ever sending messages. Click ? for examples & details.',
           'keep-alive': 'Resumes tasks if they stop prematurely — NEVER an infinite loop: stops cleanly once AD: Finished or blocked, and skips active timers/BG tasks. Click ? for details.',
-          'autocompact': 'Queues /compact cleanly when idle above your % or token threshold without interrupting active turns. Click ? for examples & details.',
+          'autocompact': 'Runs Smart Compaction when idle above your % or token threshold: isolated temporary Gemini tasks draft, review & refine a verified handoff (then auto-archive), starting a fresh [Part N] chat with carried-over settings while archiving the old chat. Live /swarm & subagent chats stay in-place. Click ? for details.',
           'ask-on-stop': 'First asks the stopped agent what went wrong or is missing before deciding the next step. Click ? for examples & details.',
           'advisor': 'Starts a separate Gemini Advisor task that reads the transcript and coordinates directly via ag_send_message. Click ? for examples & details.',
           'advanced-settings': 'Global instructions, idle grace period, cooldowns, nudge limits, poll interval, and advisor defaults. Click ? for all options.',
@@ -978,7 +1174,7 @@
           'commMin': 'How often (in minutes, default 10) the cross-task communication check inspects active tasks. Click ? for details.',
           'compactUnit': 'Trigger Autocompact globally by % of context window (e.g. 70%) or exact token count. Click ? for details.',
           'advisorModel': 'Default Gemini model for Advisor chats (pro, flash, flash_lite, or detected Gemini 4 models). Click ? for details.',
-          'continueCompact': 'Automatically sends a continue message after /compact finishes if the task was still active. Click ? for details.',
+          'continueCompact': 'Automatically continues the fresh [Part N] chat (or in-place guarded chat) after Smart Compaction finishes if the task was active. Click ? for details.',
           'details-presets': 'Per-task instructions, 5 one-click presets (Permissions, No questions, Tests green…), manual compact, and direct messaging. Click ? for details.',
           'sidebar-cleanup': 'Sort 1:1 like your Antigravity sidebar, distinguish duplicate titles by #shortId + preview, check finished chats, and archive or delete cleanly. Click ? for details.',
           'needs-you': 'Shown only when a human step is genuinely required (login, CAPTCHA, GUI permission prompt). Click ? for details.',
@@ -1017,6 +1213,7 @@
         helpSummary: 'So funktioniert AntiDottie',
         helpSteps: [
           '<strong>Antigravity-Tasks:</strong> Wähle in der Liste die Tasks aus, die AntiDottie betreuen soll – per Haken <strong>Beobachten</strong>, <strong>Am Laufen halten</strong>, <strong>Autocompact</strong>, <strong>Bei Stopp nachfragen</strong> und/oder <strong>Berater-Task starten</strong>. Über „Details“ gibst du genauere Anweisungen (z. B. erteilte Berechtigungen).',
+          '<strong>Smart Compaction:</strong> Da Antigravity programmatisch gesendete <code>/compact</code>-Nachrichten ignoriert, nutzt AntiDottie einen <strong>mehrstufigen Gemini-Handoff-Rollover</strong>: isolierte temporäre Gemini-Tasks erstellen, prüfen (Fresh-Eyes-Review) und verfeinern eine verifizierte Fortsetzungs-Übergabe und archivieren sich danach automatisch (mit lokalem KI- &amp; deterministischem Fallback). Ein frischer <code>[Part N]</code>-Chat übernimmt Projekt, Arbeitsordner, Modell, Einstellungen, Artefakte und Transkript-Link; der alte Chat wird nur archiviert (nie gelöscht). Tasks mit aktivem <code>/swarm</code>, Subagenten oder Timern bleiben für native Komprimierung im selben Chat.',
           '<strong>AntiDottie beauftragen:</strong> Gib dem lokalen Modell eigene Aufgaben (z. B. „Halte alle laufenden Tasks am Laufen“).',
           '<strong>Board &amp; Protokoll:</strong> Eigene Projekte verwalten und nachlesen, was AntiDottie in deinen Tasks getan hat.',
         ],
@@ -1051,6 +1248,8 @@
         svGlobalPh: 'z. B.: Arbeite selbstständig, stelle keine Rückfragen und fasse am Ende kurz zusammen.',
         svGrace: 'Warten nach Stillstand (Sek.)', svCooldown: 'Pause zwischen Nachrichten (Sek.)', svMax: 'Max. Nachrichten ohne Fortschritt', svInterval: 'Prüf-Intervall (Sek.)',
         svCommMin: 'Komm.-Prüfung (Min.)', svAutoWatchLbl: 'Alle laufenden Tasks automatisch überwachen', svCommCheckLbl: '10-Min-Kommunikationsprüfung',
+        svDeferUserReplyLbl: 'Nicht posten, wenn ich schon geantwortet habe', svDeferUserReplyOn: 'Vor-Sende-Prüfung auf eigene Antwort aktiviert ✓', svDeferUserReplyOff: 'Vor-Sende-Prüfung deaktiviert',
+        svAutoArchiveAdvisorsLbl: 'Erledigte Berater- & Compactor-Tasks automatisch archivieren', svAutoArchiveAdvisorsOn: 'Auto-Archivierung erledigter Berater- & Compactor-Tasks aktiviert ✓', svAutoArchiveAdvisorsOff: 'Auto-Archivierung erledigter Berater- & Compactor-Tasks deaktiviert',
         btnCommCheckNow: '🔗 Jetzt prüfen', svAutoWatchOn: 'Auto-Überwachung laufender Tasks aktiviert ✓', svAutoWatchOff: 'Auto-Überwachung deaktiviert',
         svCommCheckOn: 'Zyklische Kommunikationsprüfung aktiviert ✓', svCommCheckOff: 'Zyklische Kommunikationsprüfung deaktiviert',
         svCommLast: (s) => s ? `Letzte Prüfung: ${s}` : '', commCheckDone: (c, a) => !c ? '0 laufende/verwaltete Tasks aktiv – aktuell nichts zu prüfen.' : a ? `${c} Tasks geprüft · ${a}× geholfen ✓` : `${c} aktive Tasks geprüft · alles rund ✓`,
@@ -1129,16 +1328,18 @@
         sendLbl: '<strong>Nachricht senden</strong> (als du, in diesen Task):', sendPh: 'z. B.: Mach bitte mit Schritt 3 weiter.', sendBtn: '✉ Senden', sendEmpty: 'Bitte zuerst eine Nachricht eingeben.', sentToast: 'Nachricht gesendet ✓',
         lastReply: 'Letzte Antwort des Agenten:', openInAg: '↗ In Antigravity öffnen', openAgErr: 'Öffnen geht nur im Antigravity-Panel.',
         watchChk: '👁 Beobachten', keepChk: '⟳ Am Laufen halten', compactChk: '🗜 Autocompact', askChk: '💬 Bei Stopp nachfragen', advisorChk: '🤝 Berater-Task starten',
-        compactDetailsLbl: '<strong>Autocompact-Grenze</strong> – sendet im Stillstand automatisch <code>/compact</code> ab dieser Größe:',
-        compactSave: 'Grenze speichern', compactSaved: 'Autocompact-Grenze gespeichert ✓', compactNow: '🗜 Jetzt komprimieren', compactQueuedBtn: '⏳ Komprimierung vormerken', compactSent: '/compact gesendet ✓',
+        compactDetailsLbl: '<strong>Autocompact-Grenze</strong> – startet im Stillstand automatisch eine unterbrechungsfreie Smart-Komprimierung ab dieser Größe:',
+        compactSave: 'Grenze speichern', compactSaved: 'Autocompact-Grenze gespeichert ✓', compactNow: '🗜 Jetzt komprimieren', compactQueuedBtn: '⏳ Komprimierung vormerken', compactSent: 'Smart-Komprimierung ausgeführt ✓',
+        compactRolloverToast: (title) => `🗜 Smart komprimiert → fortgesetzt in ${title || 'neuem Chat'} ✓`,
+        compactGuardToast: '🛡 Aktiver Swarm/Subagent: In-Place-~512K-Schutz aktiv & /compact in Zwischenablage kopiert',
         ctxCardTitle: '📊 Kontext des aktuellen Tasks', ctxPinnedBadge: '📌 Aktiver Chat', ctxWorkspaceBadge: '📁 Workspace', ctxOpenChatBtn: '↗ Chat öffnen', ctxSidebarHint: 'Seitenleiste: automatisch per Workspace zugeordnet · Für exakte Chat-Bindung rechts über „+“ → AntiDottie öffnen.', ctxNoTask: 'Noch kein Antigravity-Task geladen', ctxNoTelemetry: 'Noch keine Token-Daten vorhanden',
         ctxLimCompaction: 'Komprimierungs-Limit', ctxLimNative: 'Natives Fenster',
         ctxLimCompactionHint: 'Antigravity-Komprimierungsgrenze (empfohlen)', ctxLimNativeHint: 'Volles natives Modellfenster',
         ctxUsageStr: (used, lim, pct) => `${used} / ${lim} (${pct} %)`,
         ctxSubStr: (free, model, cps) => `${free} frei` + (model ? ` · ${model}` : '') + (cps ? ` · ${cps}× komprimiert` : ''),
         ctxContinueLbl: '▶ Danach fortsetzen', ctxQueuedToast: '⏳ Komprimierung vorgemerkt – läuft bei nächster Pause', ctxResumeSaved: 'Fortsetzen-Einstellung gespeichert ✓',
-        ctxSafeHint: 'Unterbricht laufende Tasks nie: Während ein Task läuft, wird /compact vorgemerkt, bei der nächsten Pause ausgeführt und der Task danach fortgesetzt.',
-        btnSaveShort: 'Speichern', svContinueCompactLbl: 'Tasks nach /compact automatisch fortsetzen', svContinueCompactSub: 'Sendet nach abgeschlossener Komprimierung ein Fortsetzen-Kommando, wenn der Task aktiv war.',
+        ctxSafeHint: 'Unterbricht laufende Tasks nie: merkt während der Laufzeit vor, erstellt per mehrstufigem Gemini-Review einen frischen [Part N]-Fortsetzungs-Chat (alter & temporäre Compactor-Chats werden archiviert) und schützt aktive /swarm-Sessions im selben Chat.',
+        btnSaveShort: 'Speichern', svContinueCompactLbl: 'Tasks nach Smart Compaction automatisch fortsetzen', svContinueCompactSub: 'Führt den frischen [Part N]-Chat (bzw. In-Place-Chat) nach der Komprimierung automatisch fort, wenn der Task aktiv war.',
         askNowBtn: '💬 Nachfragen', askNowSent: 'Rückfrage gesendet ✓',
         advisorNowBtn: '🤝 Berater jetzt starten', advisorNowSent: 'Berater-Task gestartet ✓',
         openAdvisorBtn: '↗ Berater öffnen',
@@ -1146,7 +1347,7 @@
         toggleClose: '▲ Details schließen', toggleWithInstr: '▼ Details (Anweisungen gesetzt)', toggleOpen: '▼ Details & Anweisungen',
         updatedRel: (r) => `aktualisiert ${r}`, relJust: 'gerade eben', relMin: (m) => `vor ${m} Min.`, relHr: (h) => `vor ${h} Std.`, relDay: (d) => `vor ${d} Tg.`,
         runRunning: 'Läuft', runIdle: 'Pausiert',
-        adStatus: { running: 'Läuft', waiting: 'Wartet (Timer/BG)', stopped: 'Gestoppt', finished: 'Fertig', nudged: 'Nachgefasst', attention: 'Braucht dich', asks: 'Wartet auf dich', compacting: 'Komprimiert…', 'compact-queued': 'Komprimierung vorgemerkt', discussing: 'Rückfrage läuft', advisor: 'Berater gestartet', 'idle-wait': 'Wartet kurz…', starting: 'Startet…', missing: 'Nicht gefunden' },
+        adStatus: { running: 'Läuft', waiting: 'Wartet (Timer/BG)', stopped: 'Gestoppt', finished: 'Fertig', nudged: 'Nachgefasst', attention: 'Braucht dich', asks: 'Wartet auf dich', compacting: 'Komprimiert…', compacted: 'Komprimiert', 'compact-queued': 'Komprimierung vorgemerkt', 'native-compact-guard': 'In-Place ~512K-Schutz', discussing: 'Rückfrage läuft', advisor: 'Berater gestartet', 'idle-wait': 'Wartet kurz…', starting: 'Startet…', missing: 'Nicht gefunden' },
         attHead: '⚠ Braucht dich', attAsksHead: '💬 Agent wartet auf eine Antwort',
         attWhyLbl: 'Grund:', attTodoLbl: 'Was du tun kannst:',
         attFallbackAction: 'Öffne den Chat („↗ Chat öffnen“), prüfe die letzte Antwort des Agenten – oder klicke „🤝 Berater lösen lassen“ bzw. „✓ Quittieren“.',
@@ -1206,9 +1407,9 @@
         errPrefix: 'Fehler: ', connErrPrefix: 'Verbindungsfehler: ',
         btnHelpDocs: '📖 Hilfe', btnAbout: 'ℹ Über AntiDottie',
         aboutTitle: 'Über AntiDottie',
-        aboutDesc: 'Portabler lokaler KI-Projektmanager, Antigravity-Task-Supervisor, 512K-Kontext-Monitor & Multi-Wave Agent Swarm Plugin.',
+        aboutDesc: '100 % Freeware — Portabler lokaler KI-Projektmanager, Antigravity-Task-Supervisor, 512K-Kontext-Monitor & Multi-Wave Agent Swarm Plugin.',
         aboutImprintHtml: '<strong>Theo Gottwald · SindByte Software</strong><br>Herrenstr. 11 · 76706 Dettenheim · Deutschland<br>Telefon: <a href="tel:+4972479851112" style="color:#93c5fd;">+49 7247 9851112</a> · E-Mail: <a href="mailto:info@it-berater.org" style="color:#93c5fd;">info@it-berater.org</a>',
-        aboutLinkProduct: '🌐 AntiDottie-Website', aboutLinkHome: '🏠 smart-ai-robot.com', aboutLinkDocs: '📖 Funktions-Handbuch', aboutLinkBiz: '💼 Business-Lizenz',
+        aboutLinkProduct: '🌐 AntiDottie-Website', aboutLinkHome: '🏠 smart-ai-robot.com', aboutLinkDocs: '📖 Funktions-Handbuch', aboutLinkContribute: '🤝 Mitwirken (GitHub)',
         updBoxTitle: '⬆ Updates & Versionsprüfung',
         updPrivacyNote: 'Prüft https://smart-ai-robot.com erst nach Klick – kein automatisches Nach-Hause-Telefonieren.',
         btnCheckUpdate: '🔄 Auf Updates prüfen', btnCheckUpdateBusy: 'Prüfe…',
@@ -1219,13 +1420,15 @@
         updErr: (e) => `Update-Prüfung fehlgeschlagen: ${e}`,
         helpTips: {
           'port-cloud': 'Lokalen Port 8080 (Basalt, LM Studio, Ollama) und optionalen Cloud-Fallback einrichten. Klicken für Details.',
-          'context-monitor': 'Zeigt Live-Tokenverbrauch (512K-Limit vs. 1.05M) und komprimiert sicher ohne laufende Tasks zu stören. Klicken für Details.',
-          'mode-observe-steer': 'Nur beobachten = nur protokollieren. Steuern = darf fortsetzen und /compact senden. Klicken für Details.',
+          'context-monitor': 'Zeigt Live-Tokenverbrauch (512K-Limit vs. 1.05M) und startet unterbrechungsfreie Smart Compaction (mehrstufiger Gemini-Handoff-Rollover). Klicken für Details.',
+          'mode-observe-steer': 'Nur beobachten = nur protokollieren. Steuern = darf Tasks fortsetzen und Smart Compaction ausführen. Klicken für Details.',
           'auto-watch': 'Nimmt neu laufende Nicht-Berater-Tasks automatisch in Überwachung + Am Laufen halten + Berater auf. Klicken für Details.',
+          'defer-user-reply': 'Prüft unmittelbar vor jedem automatischen Post, ob du dem Task bereits selbst geantwortet hast – falls ja, sendet AntiDottie nichts, wartet bis deine Antwort abgearbeitet wurde und prüft danach erneut.',
+          'auto-archive-advisors': 'Archiviert beendete „Berater:“- und unbenötigte „Compactor:“-Hilfschats automatisch aus der Seitenleiste, sobald sie fertig sind und vom System nicht mehr benötigt werden (angepinnte/markierte Chats bleiben geschützt).',
           'comm-check': 'Prüft aktive Tasks zyklisch gemeinsam auf hängende Übergaben oder offene Rückfragen. Klicken für Details.',
           'watch': 'Verfolgt Status & Kontextverbrauch im Protokoll, ohne jemals Nachrichten zu senden. Klicken für Beispiele.',
           'keep-alive': 'Macht bei vorzeitigem Stopp/Hänger weiter — KEINE Endlosschleife: endet sauber bei AD: FERTIG und stört keine Timer/BG-Tasks. Klicken für Details.',
-          'autocompact': 'Merkt /compact vor, sobald der Kontext im Stillstand deine %- oder Token-Grenze überschreitet. Klicken für Details.',
+          'autocompact': 'Startet Smart Compaction im Stillstand ab deiner %- oder Token-Grenze: temporäre Gemini-Tasks erstellen, prüfen & verfeinern eine Übergabe (und archivieren sich selbst), öffnen einen frischen [Part N]-Chat mit allen Parametern und archivieren den alten Chat. Aktive /swarm- & Subagent-Chats bleiben im selben Chat. Klicken für Details.',
           'ask-on-stop': 'Fragt nach einem Stopp zuerst gezielt nach Ursache & nächstem Schritt, statt blind weiterzutreiben. Klicken für Details.',
           'advisor': 'Startet einen eigenen Gemini-Berater-Task, der das Transkript liest und sich direkt abspricht. Klicken für Details.',
           'advanced-settings': 'Allgemeine Vorgaben, Wartezeiten, Cooldowns, Max-Nachrichten, Prüf-Intervall & Standardwerte. Klicken für alle Optionen.',
@@ -1236,7 +1439,7 @@
           'commMin': 'Intervall in Minuten für die übergreifende Kommunikationsprüfung (Standard 10 Min.). Klicken für Details.',
           'compactUnit': 'Globaler Schwellwert für Autocompact in % des Fensters (z. B. 70 %) oder als Token-Zahl. Klicken für Details.',
           'advisorModel': 'Standard-Gemini-Modell für Berater-Chats (pro, flash, flash_lite oder erkannte Gemini-4-Modelle). Klicken für Details.',
-          'continueCompact': 'Sendet nach erfolgreichem /compact automatisch ein Fortsetzen-Kommando an aktive Tasks. Klicken für Details.',
+          'continueCompact': 'Setzt den frischen [Part N]-Chat (bzw. In-Place-Chat) nach Smart Compaction automatisch fort, wenn der Task aktiv war. Klicken für Details.',
           'details-presets': 'Task-Anweisungen, 5 Schnell-Vorlagen (Berechtigungen, Tests grün…), manuelles Compact & Direktnachricht. Klicken für Details.',
           'sidebar-cleanup': 'Sortiert 1:1 wie deine Antigravity-Leiste, unterscheidet Duplikate per #Kurz-ID & Vorschau, hakt Fertige an und archiviert/löscht sauber. Klicken für Details.',
           'needs-you': 'Erscheint nur, wenn wirklich der Mensch gefragt ist (Login, CAPTCHA, Rechte-Popup). Klicken für Details.',
@@ -1264,7 +1467,7 @@
       actionModalInputWrap: $('action-modal-input-wrap'), actionModalInput: $('action-modal-input'),
       actionModalCancel: $('action-modal-cancel'), actionModalOk: $('action-modal-ok'), actionModalX: $('action-modal-x'),
       aboutVerPill: $('about-ver-pill'), aboutDesc: $('about-desc'), aboutImprint: $('about-imprint'),
-      aboutLinkProduct: $('about-link-product'), aboutLinkHome: $('about-link-home'), aboutLinkDocs: $('about-link-docs'), aboutLinkBiz: $('about-link-biz'),
+      aboutLinkProduct: $('about-link-product'), aboutLinkHome: $('about-link-home'), aboutLinkDocs: $('about-link-docs'), aboutLinkContribute: $('about-link-contribute'),
       btnCheckUpdate: $('btn-check-update'), btnOpenUpdateSite: $('btn-open-update-site'), btnDownloadUpdate: $('btn-download-update'), updStatus: $('upd-status'),
       btnLlmCfg: $('btn-llm-cfg'), llmCfgPanel: $('llm-cfg-panel'), llmHost: $('llm-host'), llmPort: $('llm-port'),
       llmCloudBox: $('llm-cloud-box'), llmCloudEnabled: $('llm-cloud-enabled'), llmCloudUrl: $('llm-cloud-url'),
@@ -1284,7 +1487,7 @@
       newTaskTitle: $('new-task-title'), btnAddTask: $('btn-add-task'), filterProj: $('filter-proj'), btnDiscuss: $('btn-discuss'),
       boardSummary: $('board-summary'), boardStats: $('board-stats'), tasksBoard: $('tasks-board'), toast: $('toast'),
       agUnavailable: $('ag-unavailable'), svEnabled: $('sv-enabled'), svEnabledLabel: $('sv-enabled-label'), svMode: $('sv-mode'), svModeHint: $('sv-mode-hint'),
-      agStats: $('ag-stats'), svGlobal: $('sv-global'), svGrace: $('sv-grace'), svCooldown: $('sv-cooldown'), svMax: $('sv-max'), svInterval: $('sv-interval'), svCommMin: $('sv-comm-min'), svAutoWatch: $('sv-auto-watch'), svCommCheck: $('sv-comm-check'), btnCommCheckNow: $('btn-comm-check-now'), svCommLast: $('sv-comm-last'), svCompactUnit: $('sv-compact-unit'), svCompactVal: $('sv-compact-val'), svAdvisorModel: $('sv-advisor-model'), svContinueCompact: $('sv-continue-compact'), btnSvSave: $('btn-sv-save'),
+      agStats: $('ag-stats'), svGlobal: $('sv-global'), svGrace: $('sv-grace'), svCooldown: $('sv-cooldown'), svMax: $('sv-max'), svInterval: $('sv-interval'), svCommMin: $('sv-comm-min'), svAutoWatch: $('sv-auto-watch'), svDeferUserReply: $('sv-defer-user-reply'), svAutoArchiveAdvisors: $('sv-auto-archive-advisors'), svCommCheck: $('sv-comm-check'), btnCommCheckNow: $('btn-comm-check-now'), svCommLast: $('sv-comm-last'), svCompactUnit: $('sv-compact-unit'), svCompactVal: $('sv-compact-val'), svAdvisorModel: $('sv-advisor-model'), svContinueCompact: $('sv-continue-compact'), btnSvSave: $('btn-sv-save'),
       ctxCard: $('ctx-card'), ctxTaskSelect: $('ctx-task-select'), ctxPinnedBadge: $('ctx-pinned-badge'), btnCtxSidepane: $('btn-ctx-sidepane'), ctxSidebarHint: $('ctx-sidebar-hint'), ctxRunBadge: $('ctx-run-badge'), ctxTaskName: $('ctx-task-name'), ctxAdBadge: $('ctx-ad-badge'),
       ctxLimitSeg: $('ctx-limit-seg'), ctxLimCompaction: $('ctx-lim-compaction'), ctxLimNative: $('ctx-lim-native'), ctxLimitHint: $('ctx-limit-hint'),
       ctxUsageMain: $('ctx-usage-main'), ctxUsageSub: $('ctx-usage-sub'), ctxMeterFill: $('ctx-meter-fill'), ctxStatusNote: $('ctx-status-note'),
@@ -1297,14 +1500,45 @@
       swName: $('sw-name'), swGoal: $('sw-goal'), swWs: $('sw-ws'), swMainModel: $('sw-main-model'), swWorkerModel: $('sw-worker-model'),
       swMaxParallel: $('sw-max-parallel'), swMaxWaves: $('sw-max-waves'), swAutoNext: $('sw-auto-next'), swAutoArchive: $('sw-auto-archive'),
       swInstr: $('sw-instr'), btnSwStart: $('btn-sw-start'), swStartHint: $('sw-start-hint'), swList: $('sw-list'),
+      // Adaptive AI-GUI (Phase 1 + Phase 2)
+      uiModeSeg: $('ui-mode-seg'), btnUiFocus: $('btn-ui-focus'), btnUiAll: $('btn-ui-all'),
+      intentInput: $('intent-input'), btnIntentGo: $('btn-intent-go'), btnIntentClear: $('btn-intent-clear'),
+      intentPreview: $('intent-preview'), intentPreviewTitle: $('intent-preview-title'), intentPreviewBy: $('intent-preview-by'),
+      intentPreviewWhy: $('intent-preview-why'), intentPreviewPills: $('intent-preview-pills'), intentPreviewActions: $('intent-preview-actions'),
+      attFocusDeck: $('att-focus-deck'), attDeckTitle: $('att-deck-title'), attDeckCount: $('att-deck-count'), attDeckList: $('att-deck-list'),
+      btnCtxExpand: $('btn-ctx-expand'), svCard: $('sv-card'), btnCleanupLens: $('btn-cleanup-lens'), cleanupLensBar: $('cleanup-lens-bar'),
+      swTuningBox: $('sw-tuning-box'), swTuningSummary: $('sw-tuning-summary'), btnSwPreview: $('btn-sw-preview'),
+      swPlanPreview: $('sw-plan-preview'), swPreviewTitle: $('sw-preview-title'), swPreviewBy: $('sw-preview-by'),
+      swPreviewSummary: $('sw-preview-summary'), swPreviewList: $('sw-preview-list'), btnSwPreviewClose: $('btn-sw-preview-close'),
+      logFilterSeg: $('log-filter-seg'), logSearch: $('log-search'),
+      // Optimized Prompt Task Builder
+      optTaskCard: $('opt-task-card'), optWorkSel: $('opt-work-sel'), optWorkCustom: $('opt-work-custom'),
+      optToolsSel: $('opt-tools-sel'), optToolsCustom: $('opt-tools-custom'), optRoughPrompt: $('opt-rough-prompt'),
+      optSwarm: $('opt-swarm'), optDeepGemini: $('opt-deep-gemini'), optModel: $('opt-model'),
+      optKeep: $('opt-keep'), optCompact: $('opt-compact'), optAsk: $('opt-ask'), optAdvisor: $('opt-advisor'),
+      btnOptRun: $('btn-opt-run'), optStatusHint: $('opt-status-hint'), optReviewBox: $('opt-review-box'),
+      optBy: $('opt-by'), optFindings: $('opt-findings'), optSwarmSuggest: $('opt-swarm-suggest'),
+      btnOptEnableSwarm: $('btn-opt-enable-swarm'), optTitle: $('opt-title'), optFinalPrompt: $('opt-final-prompt'),
+      optCorrection: $('opt-correction'), btnOptRefine: $('btn-opt-refine'), optSwarmBox: $('opt-swarm-box'),
+      optMaxWaves: $('opt-max-waves'), btnOptAddSub: $('btn-opt-add-sub'), optSubtasksList: $('opt-subtasks-list'),
+      btnOptLaunch: $('btn-opt-launch'), btnOptReset: $('btn-opt-reset'),
     };
 
     let currentState = null, agState = null, workspaceUris = [];
     let submitting = false, reloadScheduled = false, agStarting = false, swStarting = false, auditingAi = false;
-    let lastJobsJson = '', lastProjectsKey = '', lastBoardJson = '', lastAgKey = '', lastEventsKey = '', lastSvKey = '', lastLlmKey = '', lastSwarmKey = '', lastModelsKey = '';
+    let lastJobsJson = '', lastProjectsKey = '', lastBoardJson = '', lastAgKey = '', lastEventsKey = '', lastSvKey = '', lastLlmKey = '', lastSwarmKey = '', lastModelsKey = '', lastAttDeckKey = '';
     let pendingNewJobId = null, toastTimer = null, auditBannerData = null;
     let agFilter = store.get('agFilter', 'all');
     let agSort = store.get('agSort', 'sidebar');
+    let uiMode = store.get('uiMode', 'focus') === 'all' ? 'all' : 'focus';
+    let ctxExpandedManual = false;
+    let cleanupLensMode = false;
+    let logFilter = 'all';
+    let intentTimer = null, currentDirective = null, intentReqSeq = 0;
+    let swPreviewPlan = null, swPreviewBusy = false;
+    const drawerTabs = {}; // taskId -> 'supervise' | 'context' | 'message'
+    const replyChipCache = {}; // cacheKey -> { by, recommendAdvisor, chips }
+    const replyChipInFlight = new Set();
     let focusedTaskId = '';
     try { localStorage.removeItem('antidottie.focusedTaskId'); } catch {}
     const selected = new Set(), expanded = new Set(), drafts = {}, msgDrafts = {};
@@ -1413,14 +1647,14 @@
       els.btnHelpDocs.textContent = t.btnHelpDocs; els.btnHelpDocs.href = `${prodBase}supervisor.html`;
       els.btnAbout.textContent = t.btnAbout;
       $('about-title').textContent = t.aboutTitle;
-      els.aboutVerPill.textContent = 'v' + (currentState?.appVersion || '1.2.6');
+      els.aboutVerPill.textContent = 'v' + (currentState?.appVersion || '1.2.12');
       els.aboutDesc.textContent = t.aboutDesc;
       els.aboutImprint.innerHTML = t.aboutImprintHtml;
       els.aboutLinkProduct.textContent = t.aboutLinkProduct; els.aboutLinkProduct.href = `${prodBase}index.html`;
       els.aboutLinkHome.textContent = t.aboutLinkHome;
       els.aboutLinkDocs.textContent = t.aboutLinkDocs; els.aboutLinkDocs.href = `${prodBase}supervisor.html`;
-      els.aboutLinkBiz.textContent = t.aboutLinkBiz;
-      els.aboutLinkBiz.href = lang === 'de' ? 'https://www.smart-package.com/de/softwareshop.html' : 'https://www.smart-package.com/en/softwareshop.html';
+      els.aboutLinkContribute.textContent = t.aboutLinkContribute;
+      els.aboutLinkContribute.href = 'https://github.com/theogottwald/antidottie';
       $('upd-box-title').textContent = t.updBoxTitle;
       $('upd-privacy-note').textContent = t.updPrivacyNote;
       els.btnCheckUpdate.textContent = t.btnCheckUpdate;
@@ -1441,6 +1675,44 @@
       $('btn-llm-clear-key').textContent = t.llmClearKey;
       els.btnLlmSave.textContent = t.llmSaveBtn; els.btnLlmTest.textContent = t.llmTestBtn;
       els.btnRefresh.textContent = t.refresh; els.btnRefresh.title = t.refreshTitle;
+      if (els.btnUiFocus) els.btnUiFocus.textContent = lang === 'de' ? '✨ Fokus' : '✨ Focus';
+      if (els.btnUiAll) els.btnUiAll.textContent = lang === 'de' ? 'Alle' : 'All';
+      if (els.intentInput) els.intentInput.placeholder = lang === 'de'
+        ? '✨ Sag AntiDottie, was du erreichen willst… (z. B. „4 Module parallel prüfen“, „Fertige Chats aufräumen“, „Kontext komprimieren“)'
+        : '✨ Tell AntiDottie what you want to achieve… (e.g. "Split 4 modules in parallel", "Clean up finished chats", "Compact context")';
+      if (els.btnIntentGo) els.btnIntentGo.textContent = lang === 'de' ? '✨ Vorschlagen' : '✨ Route';
+      if (els.attDeckTitle) els.attDeckTitle.textContent = lang === 'de' ? '⚠ Braucht dich jetzt' : '⚠ Needs You Now';
+      if (els.btnCleanupLens) els.btnCleanupLens.textContent = cleanupLensMode
+        ? (lang === 'de' ? '✕ Aufräumen beenden' : '✕ Exit Cleanup')
+        : (lang === 'de' ? '🧹 Aufräum-Ansicht' : '🧹 Cleanup Lens');
+      if (els.swTuningSummary) els.swTuningSummary.textContent = lang === 'de'
+        ? '⚙ Swarm-Feintuning (Standard: Pro + 4× Flash, Auto-Archivierung)'
+        : '⚙ Swarm tuning (defaults: Pro + 4× Flash, auto-archive)';
+      if (els.btnSwPreview) els.btnSwPreview.textContent = lang === 'de' ? '🧠 Welle-1-Plan vorschlagen' : '🧠 Preview Wave-1 Plan';
+      if (els.swPreviewTitle) els.swPreviewTitle.textContent = lang === 'de' ? '🧠 Welle-1-Planvorschau (bearbeitbar)' : '🧠 Wave-1 Plan Preview (editable)';
+      if (els.logSearch) els.logSearch.placeholder = lang === 'de' ? 'Ereignisse filtern…' : 'Filter events…';
+      if ($('opt-card-summary')) $('opt-card-summary').textContent = lang === 'de' ? '✨ Neuen Task mit optimiertem Prompt starten' : '✨ Start New Task with Optimized Prompt';
+      if ($('opt-work-lbl')) $('opt-work-lbl').textContent = lang === 'de' ? 'Arbeitsordner (Zielprojekt)' : 'Workfolder (Target Project)';
+      if ($('opt-tools-lbl')) $('opt-tools-lbl').textContent = lang === 'de' ? 'Tools- / Referenzordner (optional)' : 'Tools / Reference Folder (optional)';
+      if ($('opt-rough-lbl')) $('opt-rough-lbl').textContent = lang === 'de' ? 'Dein Roh-Prompt / Ziel' : 'Your rough prompt / goal';
+      if (els.optRoughPrompt) els.optRoughPrompt.placeholder = lang === 'de'
+        ? 'Beschreibe kurz dein Ziel – AntiDottie studiert Arbeits- & Tools-Ordner und erstellt einen präzisen Prompt zur Prüfung…'
+        : 'Describe what you want to build, fix, or analyze — AntiDottie will study the folders and craft a sharp, verified prompt…';
+      if ($('opt-swarm-lbl')) $('opt-swarm-lbl').textContent = lang === 'de' ? '🐝 Swarm-Modus (in parallele Subtasks aufteilen)' : '🐝 Swarm Mode (split into parallel subtasks)';
+      if ($('opt-deep-lbl')) $('opt-deep-lbl').textContent = lang === 'de' ? '✨ Tiefe Gemini-Pro-Analyse' : '✨ Deep Gemini Pro study';
+      if ($('opt-keep-lbl')) $('opt-keep-lbl').textContent = lang === 'de' ? '⟳ Am Laufen halten' : '⟳ Keep running';
+      if ($('opt-compact-lbl')) $('opt-compact-lbl').textContent = '🗜 Autocompact';
+      if ($('opt-ask-lbl')) $('opt-ask-lbl').textContent = lang === 'de' ? '💬 Bei Stopp nachfragen' : '💬 Ask on stop';
+      if ($('opt-advisor-lbl')) $('opt-advisor-lbl').textContent = lang === 'de' ? '🤝 Berater' : '🤝 Advisor';
+      if (els.btnOptRun && !optBusy) els.btnOptRun.textContent = lang === 'de' ? '🧠 Ordner studieren & Prompt optimieren' : '🧠 Study Folders & Optimize Prompt';
+      if ($('opt-review-head')) $('opt-review-head').textContent = lang === 'de' ? '📋 Optimierten Prompt prüfen & anpassen' : '📋 Review & Refine Optimized Prompt';
+      if ($('opt-title-lbl')) $('opt-title-lbl').textContent = lang === 'de' ? 'Task- / Swarm-Titel' : 'Task / Swarm Title';
+      if ($('opt-final-lbl')) $('opt-final-lbl').textContent = lang === 'de' ? 'Optimierter Prompt (vor dem Senden bearbeitbar)' : 'Optimized Prompt (editable before sending)';
+      if (els.optCorrection) els.optCorrection.placeholder = lang === 'de' ? 'Korrekturwunsch? z. B. „v1-API kompatibel halten, UI-Tests überspringen“' : 'Want a tweak? e.g. "keep v1 compatible, skip UI tests"';
+      if (els.btnOptRefine) els.btnOptRefine.textContent = lang === 'de' ? '↻ Neu optimieren' : '↻ Re-optimize';
+      if ($('opt-swarm-box-head')) $('opt-swarm-box-head').textContent = lang === 'de' ? '🐝 Geplante Welle-1-Subtasks (bearbeitbar)' : '🐝 Planned Wave-1 Subtasks (editable)';
+      if ($('opt-swarm-suggest-txt')) $('opt-swarm-suggest-txt').textContent = lang === 'de' ? '💡 Mehrteiliges Ziel erkannt – Swarm-Modus empfohlen.' : '💡 Multi-part project detected — Swarm Mode recommended.';
+      if (els.btnOptEnableSwarm) els.btnOptEnableSwarm.textContent = lang === 'de' ? '🐝 Swarm-Aufteilung aktivieren' : '🐝 Enable Swarm Split';
       $('model-title').textContent = t.localModel;
       if (!currentState) { els.modelLabel.textContent = t.checking8080; els.modelMeta.textContent = t.local100; els.lastUpdate.textContent = t.notUpdated; }
       if (!agState) els.agLabel.textContent = t.checkingAg;
@@ -1473,6 +1745,8 @@
       $('sv-max-lbl').textContent = t.svMax; $('sv-interval-lbl').textContent = t.svInterval;
       $('sv-comm-min-lbl').textContent = t.svCommMin;
       $('sv-auto-watch-lbl').textContent = t.svAutoWatchLbl;
+      $('sv-defer-user-reply-lbl').textContent = t.svDeferUserReplyLbl;
+      $('sv-auto-archive-advisors-lbl').textContent = t.svAutoArchiveAdvisorsLbl;
       $('sv-comm-check-lbl').textContent = t.svCommCheckLbl;
       els.btnCommCheckNow.textContent = t.btnCommCheckNow;
       $('sv-compact-unit-lbl').textContent = t.svCompactUnitLbl; $('sv-compact-val-lbl').textContent = t.svCompactValLbl; $('sv-advisor-model-lbl').textContent = t.svAdvisorModelLbl;
@@ -1642,6 +1916,7 @@
       if (changed) {
         focusedTaskId = '';
         refreshAg();
+        loadFolderHistoryUi();
       }
     }
 
@@ -1789,7 +2064,7 @@
     }
     function visibleAgTasks() {
       const q = els.agSearch.value.trim().toLowerCase();
-      let list = (agState?.tasks || []).slice();
+      let list = (agState?.tasks || []).filter((x) => x.status !== 'missing');
       if (agFilter === 'managed') list = list.filter((x) => x.managed);
       else if (agFilter === 'running') list = list.filter((x) => x.runState === 'running');
       else if (agFilter === 'attention') list = list.filter((x) => x.needsAttention || x.status === 'asks');
@@ -1852,6 +2127,7 @@
       populateModelSelect(els.agNewModel, 'flash', { prefer: 'flash' });
       populateModelSelect(els.swMainModel, 'pro', { prefer: 'pro' });
       populateModelSelect(els.swWorkerModel, 'flash', { prefer: 'flash' });
+      if (els.optModel) populateModelSelect(els.optModel, 'flash', { prefer: 'flash' });
     }
     function rowHtml(x, dupCount = 1) {
       const t = T(), s = agState?.settings || {}, open = expanded.has(x.id);
@@ -1876,9 +2152,30 @@
             ${isUnmanaged ? `<button type="button" class="btn btn-sm" data-act="release-one" data-id="${esc(x.id)}">${esc(t.attReleaseBtn)}</button>` : ''}
           </div>
         </div>` : '';
-      const details = open ? `
+      const details = open ? (() => {
+        const defaultTab = showAtt ? 'message' : ((x.context?.pct || 0) >= 65 ? 'context' : 'supervise');
+        const activeDTab = uiMode === 'all' ? 'all' : (drawerTabs[x.id] || defaultTab);
+        const showSup = activeDTab === 'all' || activeDTab === 'supervise';
+        const showCtx = activeDTab === 'all' || activeDTab === 'context';
+        const showMsg = activeDTab === 'all' || activeDTab === 'message';
+        const tabBar = uiMode === 'focus' ? `
+          <div class="drawer-tabs">
+            <button type="button" class="drawer-tab ${activeDTab === 'supervise' ? 'on' : ''}" data-dtab="supervise" data-id="${esc(x.id)}">${lang === 'de' ? '👁 Überwachen' : '👁 Supervise'}</button>
+            <button type="button" class="drawer-tab ${activeDTab === 'context' ? 'on' : ''}" data-dtab="context" data-id="${esc(x.id)}">${lang === 'de' ? '🗜 Kontext' : '🗜 Context'}</button>
+            <button type="button" class="drawer-tab ${activeDTab === 'message' ? 'on' : ''}" data-dtab="message" data-id="${esc(x.id)}">${lang === 'de' ? '💬 Nachricht & Berater' : '💬 Message & Advisor'}</button>
+          </div>` : '';
+        const supFlagsInDrawer = uiMode === 'focus' ? `
+          <div class="ag-assign" style="margin-bottom:8px;">
+            <label title="${esc(t.helpTips?.watch || '')}"><input type="checkbox" data-flag="watch" data-id="${esc(x.id)}" ${x.watch ? 'checked' : ''}> ${esc(t.watchChk)}</label>
+            <label title="${esc(t.helpTips?.['keep-alive'] || '')}"><input type="checkbox" data-flag="keepAlive" data-id="${esc(x.id)}" ${x.keepAlive ? 'checked' : ''}> ${esc(t.keepChk)}</label>
+            <label title="${esc(t.helpTips?.autocompact || '')}"><input type="checkbox" data-flag="autoCompact" data-id="${esc(x.id)}" ${x.autoCompact ? 'checked' : ''}> ${esc(t.compactChk + compactBadgeLabel(x))}</label>
+            <label title="${esc(t.helpTips?.['ask-on-stop'] || '')}"><input type="checkbox" data-flag="askOnStop" data-id="${esc(x.id)}" ${x.askOnStop ? 'checked' : ''}> ${esc(t.askChk)}</label>
+            <label title="${esc(t.helpTips?.advisor || '')}"><input type="checkbox" data-flag="spawnAdvisor" data-id="${esc(x.id)}" ${x.spawnAdvisor ? 'checked' : ''}> ${esc(t.advisorChk)}</label>
+          </div>` : '';
+        return `
         <div class="ag-details">
-          <div class="compact-box">
+          ${tabBar}
+          ${showCtx ? `<div class="compact-box">
             <label class="muted" style="display:block;margin-bottom:6px;">${t.compactDetailsLbl} ${helpLinkHtml('autocompact')}</label>
             <div class="row-tight">
               <select data-cunit="${esc(x.id)}" style="width:auto;min-width:165px;padding:6px 9px;font-size:12px;">
@@ -1888,15 +2185,16 @@
               <button type="button" class="btn btn-sm btn-primary" data-act="save-compact" data-id="${esc(x.id)}">${esc(t.compactSave)}</button>
               <button type="button" class="btn btn-sm" data-act="compact-now" data-id="${esc(x.id)}">${esc(t.compactNow)}</button>
             </div>
-          </div>
-          <div style="margin-top:10px;">
+          </div>` : ''}
+          ${showSup ? `<div style="margin-top:${showCtx ? '10px' : '0'};">
+            ${supFlagsInDrawer}
             <label class="muted" for="instr-${esc(x.id)}">${t.detailsLbl} ${helpLinkHtml('details-presets')}</label>
             <div class="chips-wrap" style="margin:6px 0;">${t.presets.map((p, i) => `<button type="button" class="chip" data-preset="${i}" data-id="${esc(x.id)}">${esc(p[0])}</button>`).join('')}</div>
             <textarea id="instr-${esc(x.id)}" data-instr="${esc(x.id)}" placeholder="${esc(t.detailsPh)}">${esc(draft)}</textarea>
             <div class="row-tight" style="margin-top:6px;"><button type="button" class="btn btn-primary btn-sm" data-act="save-instr" data-id="${esc(x.id)}">${esc(t.saveInstr)}</button>
               ${x.needsAttention ? `<button type="button" class="btn btn-sm" data-act="reset" data-id="${esc(x.id)}">${esc(t.resetBtn)}</button>` : ''}</div>
-          </div>
-          <div class="field" style="margin:12px 0 0;"><label class="muted" for="msg-${esc(x.id)}">${t.sendLbl}</label>
+          </div>` : ''}
+          ${showMsg ? `<div class="field" style="margin:${showSup || showCtx ? '12px' : '0'} 0 0;"><label class="muted" for="msg-${esc(x.id)}">${t.sendLbl}</label>
             <div class="row-tight"><input id="msg-${esc(x.id)}" data-msg="${esc(x.id)}" placeholder="${esc(t.sendPh)}" value="${esc(msgDrafts[x.id] || '')}" style="flex:1 1 220px;"><button type="button" class="btn btn-sm btn-primary" data-act="send" data-id="${esc(x.id)}">${esc(t.sendBtn)}</button></div></div>
           ${x.lastExcerpt ? `<div class="muted" style="margin-top:10px;">${esc(t.lastReply)}</div><div class="ag-excerpt">${esc(x.lastExcerpt)}</div>` : ''}
           <div class="row-tight" style="margin-top:8px;">
@@ -1906,8 +2204,9 @@
             ${x.advisorId ? `<button type="button" class="btn btn-sm" data-act="open-advisor" data-advisor="${esc(x.advisorId)}">${esc(t.openAdvisorBtn)}</button>` : ''}
             <button type="button" class="btn btn-sm" data-act="open" data-id="${esc(x.id)}">${esc(t.openInAg)}</button>
             <span class="muted">ID: ${esc(x.id)}</span>
-          </div>
-        </div>` : '';
+          </div>` : ''}
+        </div>`;
+      })() : '';
       const shortId = String(x.id || '').slice(0, 8);
       const quickBtns = `
         <span class="ag-row-quick">
@@ -1934,7 +2233,12 @@
             <div class="ag-meta">${runBadge(x)} ${adBadge(x)} ${x.isFinished && !x.managed ? `<span class="badge badge-finished">${esc(t.finishedBadge)}</span>` : ''} ${ctxPill(x)} <span>${esc(t.updatedRel(relTime(x.updateTime)))}</span>${(x.tags || []).slice(0, 3).map((y) => `<span class="stat" style="padding:0 7px;font-size:11px;">${esc(y)}</span>`).join('')}</div>
             ${dupPreview}
             ${auditRow}
-            <div class="ag-assign">
+            <div class="ag-focus-bar">
+              ${[x.watch ? '👁' : '', x.keepAlive ? '⟳' : '', x.autoCompact ? ('🗜' + compactBadgeLabel(x)) : '', x.askOnStop ? '💬' : '', x.spawnAdvisor ? '🤝' : ''].filter(Boolean).map((p) => `<span class="stat" style="padding:1px 7px;font-size:11px;">${esc(p)}</span>`).join('')}
+              ${(x.context?.pct || 0) >= 75 ? `<button type="button" class="btn btn-sm" data-act="compact-now" data-id="${esc(x.id)}">${esc(t.compactNow)}</button>` : (x.isFinished && !x.pinned && x.runState === 'idle' ? `<button type="button" class="btn btn-sm" data-act="archive-one" data-id="${esc(x.id)}">📦 ${lang === 'de' ? 'Archivieren' : 'Archive'}</button>` : '')}
+              <button type="button" class="btn btn-sm btn-link" data-act="toggle" data-id="${esc(x.id)}">${esc(open ? t.toggleClose : (lang === 'de' ? '⚙ Verwalten ▾' : '⚙ Manage ▾'))}</button>
+            </div>
+            <div class="ag-assign ag-assign-all">
               <label title="${esc(t.helpTips?.watch || '')}"><input type="checkbox" data-flag="watch" data-id="${esc(x.id)}" ${x.watch ? 'checked' : ''}> ${esc(t.watchChk)}${helpLinkHtml('watch')}</label>
               <label title="${esc(t.helpTips?.['keep-alive'] || '')}"><input type="checkbox" data-flag="keepAlive" data-id="${esc(x.id)}" ${x.keepAlive ? 'checked' : ''}> ${esc(t.keepChk)}${helpLinkHtml('keep-alive')}</label>
               <label title="${esc(t.helpTips?.autocompact || '')}"><input type="checkbox" data-flag="autoCompact" data-id="${esc(x.id)}" ${x.autoCompact ? 'checked' : ''}> ${esc(t.compactChk + compactBadgeLabel(x))}${helpLinkHtml('autocompact')}</label>
@@ -1972,6 +2276,8 @@
         els.svGlobal.value = s.globalInstructions || ''; els.svGrace.value = s.graceSec; els.svCooldown.value = s.cooldownSec; els.svMax.value = s.maxNudges; els.svInterval.value = s.intervalSec;
         els.svCommMin.value = Math.max(1, Math.round((Number(s.commCheckIntervalSec || 600)) / 60));
         els.svAutoWatch.checked = Boolean(s.autoWatchRunning);
+        els.svDeferUserReply.checked = s.deferIfUserReplied !== false;
+        els.svAutoArchiveAdvisors.checked = Boolean(s.autoArchiveAdvisors);
         els.svCommCheck.checked = Boolean(s.commCheckEnabled);
         els.svCommLast.textContent = t.svCommLast(v.lastCommCheckAt ? new Date(v.lastCommCheckAt).toLocaleTimeString(t.dateLocale, { hour: '2-digit', minute: '2-digit' }) : '');
         els.svCompactUnit.value = s.compactUnit || 'percent'; els.svCompactVal.value = s.compactValue || 70;
@@ -1979,6 +2285,7 @@
         els.svContinueCompact.checked = s.continueAfterCompact !== false;
       }
       renderCtxCard();
+      renderAttFocusDeck();
       els.agStats.innerHTML = t.statsAg(c.watching || 0, c.keepAlive || 0, c.running || 0, c.attention || 0, c.autoCompact || 0, c.askOnStop || 0, c.spawnAdvisor || 0);
 
       const list = visibleAgTasks();
@@ -1993,26 +2300,24 @@
       els.btnAiAudit.disabled = auditingAi || !v.available || !isModelActive();
       if (!auditingAi) els.btnAiAudit.textContent = t.btnAiAudit;
       renderAuditBanner();
-      const key = JSON.stringify([lang, agFilter, agSort, els.agSearch.value, [...selected].sort(), [...expanded].sort(), s.contextLimitMode || 'compaction', v.availableModels || [], list.map((x) => [x.id, x.title, x.pinned, x.starred, x.sidebarIndex, x.isFinished, x.runState, x.updateTime, x.watch, x.keepAlive, x.autoCompact, x.askOnStop, x.spawnAdvisor, x.advisorModel, x.compactPending, x.diagState, x.advisorId, x.compactUnit, x.compactValue, x.context?.tokens || 0, x.context?.limit || 0, x.instructions, x.status, x.note, x.needsAttention, x.attentionKind, x.attentionReason, x.attentionAction, x.lastExcerpt, x.audit?.verdict || '', x.audit?.at || '']), v.listing, v.listError]);
+      const key = JSON.stringify([lang, uiMode, cleanupLensMode, agFilter, agSort, els.agSearch.value, [...selected].sort(), [...expanded].sort(), drawerTabs, s.contextLimitMode || 'compaction', v.availableModels || [], list.map((x) => [x.id, x.title, x.pinned, x.starred, x.sidebarIndex, x.isFinished, x.runState, x.updateTime, x.watch, x.keepAlive, x.autoCompact, x.askOnStop, x.spawnAdvisor, x.advisorModel, x.compactPending, x.diagState, x.advisorId, x.compactUnit, x.compactValue, x.context?.tokens || 0, x.context?.limit || 0, x.instructions, x.status, x.note, x.needsAttention, x.attentionKind, x.attentionReason, x.attentionAction, x.lastExcerpt, x.audit?.verdict || '', x.audit?.at || '']), v.listing, v.listError]);
       const ae = document.activeElement;
       const typing = ae && els.agList.contains(ae) && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT' || ae.tagName === 'SELECT') && ae.type !== 'checkbox';
       if (key !== lastAgKey && !typing) {
         lastAgKey = key;
-        if (!list.length) {
+        if (cleanupLensMode) {
+          renderCleanupLens(list, dupMap);
+        } else if (!list.length) {
           els.agList.innerHTML = `<div class="empty-state">${v.listing && !(v.tasks || []).length ? esc(t.agLoading) : v.listError && !(v.tasks || []).length ? esc(t.agLoadErr(v.listError)) : esc(t.agEmpty)}</div>`;
         } else els.agList.innerHTML = list.map((x) => rowHtml(x, dupMap[String(x.title || '').trim().toLowerCase()] || 1)).join('');
         els.agListInfo.textContent = t.listInfo(list.length, (v.tasks || []).length, v.listing);
       }
       els.agSelCount.textContent = String(selected.size);
-      els.agBulkbar.classList.toggle('hidden', selected.size === 0);
+      els.agBulkbar.classList.toggle('hidden', selected.size === 0 || cleanupLensMode);
       if (!selected.size) els.agBulkInstr.classList.add('hidden');
       els.agSelectAll.checked = list.length > 0 && list.every((x) => selected.has(x.id));
 
-      const evKey = JSON.stringify([lang, (v.events || []).map((e) => e.t + e.kind)]);
-      if (evKey !== lastEventsKey) {
-        lastEventsKey = evKey;
-        els.agEvents.innerHTML = (v.events || []).length ? (v.events || []).map((e) => `<div class="ev"><div class="ev-ico">${EVENT_ICONS[e.kind] || '•'}</div><div class="ev-body"><strong>${esc(e.title || '')}</strong> ${esc(e.text)}<div class="ev-time">${esc(new Date(e.t).toLocaleString(t.dateLocale))}</div></div></div>`).join('') : `<div class="empty-state">${esc(t.logEmpty)}</div>`;
-      }
+      renderLogEvents(v.events || []);
       renderSwarms(v.swarms || { counts: {}, swarms: [] });
       updateAgStartState(); updateSwStartState();
     }
@@ -2151,6 +2456,18 @@
       }
       els.btnCtxCompact.disabled = !agState?.available || Boolean(cur.compactPending);
       els.btnCtxCompact.textContent = cur.runState === 'running' ? t.compactQueuedBtn : t.compactNow;
+      // Threshold-adaptive Context Card (Flow 2)
+      const pctVal = Number(c?.pct || 0);
+      const isWarm = pctVal >= 65 || Boolean(cur.compactPending);
+      const isCrit = pctVal >= 85;
+      els.ctxCard.classList.toggle('is-warn', isWarm && !isCrit);
+      els.ctxCard.classList.toggle('is-crit', isCrit);
+      const shouldCollapse = uiMode === 'focus' && !isWarm && !ctxExpandedManual;
+      els.ctxCard.classList.toggle('is-compact-pill', shouldCollapse);
+      if (els.btnCtxExpand) {
+        els.btnCtxExpand.classList.toggle('hidden', uiMode !== 'focus' || isWarm);
+        els.btnCtxExpand.textContent = ctxExpandedManual ? '▲' : '⚙';
+      }
     }
 
     async function refreshAg(force = false) {
@@ -2206,6 +2523,12 @@
     els.agList.addEventListener('click', async (e) => {
       const b = e.target.closest('button'), t = T(); if (!b) return;
       const id = b.dataset.id;
+      if (b.dataset.dtab && id) {
+        drawerTabs[id] = b.dataset.dtab;
+        lastAgKey = '';
+        renderAg();
+        return;
+      }
       if (b.dataset.preset !== undefined) {
         const ta = els.agList.querySelector(`textarea[data-instr="${id}"]`); const txt = t.presets[Number(b.dataset.preset)][1];
         const cur = ta.value.trim(); ta.value = cur ? cur + '\n' + txt : txt; drafts[id] = ta.value; ta.focus(); return;
@@ -2229,7 +2552,7 @@
         b.disabled = true;
         const r = await post('/api/ag/compact', { id });
         b.disabled = false;
-        if (r) { showToast(r.queued ? t.ctxQueuedToast : t.compactSent); lastAgKey = ''; await refreshAg(); }
+        if (r) { await applyCompactUiOutcome(r); }
       } else if (b.dataset.act === 'ask-now') {
         b.disabled = true; const r = await post('/api/ag/ask', { id }, t.askNowSent); b.disabled = false;
         if (r) { lastAgKey = ''; await refreshAg(); }
@@ -2455,6 +2778,8 @@
     $('btn-bulk-cancel').addEventListener('click', () => els.agBulkInstr.classList.add('hidden'));
     els.svEnabled.addEventListener('change', async () => { const t = T(); await post('/api/ag/settings', { enabled: els.svEnabled.checked }, els.svEnabled.checked ? t.svActive : t.svPaused); lastSvKey = ''; await refreshAg(); });
     els.svAutoWatch.addEventListener('change', async () => { const t = T(); await post('/api/ag/settings', { autoWatchRunning: els.svAutoWatch.checked }, els.svAutoWatch.checked ? t.svAutoWatchOn : t.svAutoWatchOff); lastSvKey = ''; await refreshAg(); });
+    els.svDeferUserReply.addEventListener('change', async () => { const t = T(); await post('/api/ag/settings', { deferIfUserReplied: els.svDeferUserReply.checked }, els.svDeferUserReply.checked ? t.svDeferUserReplyOn : t.svDeferUserReplyOff); lastSvKey = ''; await refreshAg(); });
+    els.svAutoArchiveAdvisors.addEventListener('change', async () => { const t = T(); await post('/api/ag/settings', { autoArchiveAdvisors: els.svAutoArchiveAdvisors.checked }, els.svAutoArchiveAdvisors.checked ? t.svAutoArchiveAdvisorsOn : t.svAutoArchiveAdvisorsOff); lastSvKey = ''; await refreshAg(); });
     els.svCommCheck.addEventListener('change', async () => { const t = T(); await post('/api/ag/settings', { commCheckEnabled: els.svCommCheck.checked }, els.svCommCheck.checked ? t.svCommCheckOn : t.svCommCheckOff); lastSvKey = ''; await refreshAg(); });
     els.btnCommCheckNow.addEventListener('click', async () => {
       const t = T(); els.btnCommCheckNow.disabled = true;
@@ -2472,6 +2797,8 @@
         maxNudges: els.svMax.value, intervalSec: els.svInterval.value,
         commCheckIntervalSec: Math.max(1, Math.min(60, Number(els.svCommMin.value || 10))) * 60,
         autoWatchRunning: els.svAutoWatch.checked,
+        deferIfUserReplied: els.svDeferUserReply.checked,
+        autoArchiveAdvisors: els.svAutoArchiveAdvisors.checked,
         commCheckEnabled: els.svCommCheck.checked,
         compactUnit: els.svCompactUnit.value, compactValue: els.svCompactVal.value,
         advisorModel: els.svAdvisorModel.value,
@@ -2522,12 +2849,35 @@
       const r = await post('/api/ag/task', { id: cur.id, autoCompact: true, compactUnit: u, compactValue: u && v ? Number(v) : null, compactResumeAfter: els.ctxContinue.checked }, T().compactSaved);
       if (r) { lastAgKey = ''; await refreshAg(); }
     });
+    async function applyCompactUiOutcome(r) {
+      const t = T();
+      if (r.queued) {
+        showToast(t.ctxQueuedToast);
+      } else if (r.mode === 'rollover' && r.successorId) {
+        focusedTaskId = r.successorId;
+        showToast(t.compactRolloverToast ? t.compactRolloverToast(r.successorTitle) : t.compactSent);
+        if (window.sidecar?.ui?.toggleConversation) {
+          try { window.sidecar.ui.toggleConversation(r.successorId); } catch {}
+        }
+      } else if (r.mode === 'native_guard') {
+        const cmdText = r.slashCommand || '/compact';
+        try { await navigator.clipboard?.writeText?.(cmdText); } catch {}
+        showToast(t.compactGuardToast || t.compactSent);
+        if (r.id && window.sidecar?.ui?.toggleConversation) {
+          try { window.sidecar.ui.toggleConversation(r.id); } catch {}
+        }
+      } else {
+        showToast(t.compactSent);
+      }
+      lastAgKey = '';
+      await refreshAg();
+    }
     els.btnCtxCompact.addEventListener('click', async () => {
       const cur = resolveCtxTask(); if (!cur) return;
       els.btnCtxCompact.disabled = true;
       const r = await post('/api/ag/compact', { id: cur.id, continueAfter: els.ctxContinue.checked });
       els.btnCtxCompact.disabled = false;
-      if (r) { showToast(r.queued ? T().ctxQueuedToast : T().compactSent); lastAgKey = ''; await refreshAg(); }
+      if (r) { await applyCompactUiOutcome(r); }
     });
     function updateAgStartState() {
       const t = T(), has = els.agNewPrompt.value.trim().length > 0, avail = Boolean(agState && agState.available);
@@ -2552,12 +2902,13 @@
     function updateSwStartState() {
       const t = T(), has = els.swGoal.value.trim().length > 0, avail = Boolean(agState && agState.available);
       els.btnSwStart.disabled = swStarting || !has || !avail;
-      els.swStartHint.textContent = swStarting ? t.swStarting : !avail ? t.swStartNoConn : !has ? t.swStartNoGoal : t.swStartReady;
+      if (els.btnSwPreview) els.btnSwPreview.disabled = swPreviewBusy || swStarting || !has;
+      els.swStartHint.textContent = swStarting ? t.swStarting : !avail ? t.swStartNoConn : !has ? t.swStartNoGoal : (swPreviewPlan?.subtasks?.length ? (lang === 'de' ? `Bereit: ${swPreviewPlan.subtasks.length} geprüfte Subtasks für Welle 1.` : `Ready: ${swPreviewPlan.subtasks.length} reviewed subtasks for Wave 1.`) : t.swStartReady);
     }
-    els.swGoal.addEventListener('input', updateSwStartState);
+    els.swGoal.addEventListener('input', () => { swPreviewPlan = null; if (els.swPlanPreview) els.swPlanPreview.classList.add('hidden'); updateSwStartState(); });
     els.btnSwStart.addEventListener('click', async () => {
       swStarting = true; updateSwStartState();
-      const r = await post('/api/ag/swarm/start', {
+      const payload = {
         title: els.swName.value.trim(),
         goal: els.swGoal.value.trim(),
         workspacePath: els.swWs.value.trim(),
@@ -2568,9 +2919,11 @@
         autoNextWave: els.swAutoNext.checked,
         autoArchiveWorkers: els.swAutoArchive.checked,
         instructions: els.swInstr.value.trim(),
-      }, T().swStartedToast);
+      };
+      if (swPreviewPlan?.subtasks?.length) payload.subtasks = swPreviewPlan.subtasks;
+      const r = await post('/api/ag/swarm/start', payload, T().swStartedToast);
       swStarting = false;
-      if (r) { els.swName.value = ''; els.swGoal.value = ''; lastSwarmKey = ''; await refreshAg(true); }
+      if (r) { els.swName.value = ''; els.swGoal.value = ''; swPreviewPlan = null; if (els.swPlanPreview) els.swPlanPreview.classList.add('hidden'); lastSwarmKey = ''; await refreshAg(true); }
       updateSwStartState();
     });
     els.swList.addEventListener('click', async (e) => {
@@ -2726,12 +3079,646 @@
       setPrompt(proj ? t.discussProj(proj) : t.discussAll);
     });
 
+    /* ---------- Adaptive AI-GUI Controllers (Phase 1 + Phase 2) ---------- */
+    function applyUiMode(nextMode) {
+      uiMode = nextMode === 'all' ? 'all' : 'focus';
+      store.set('uiMode', uiMode);
+      document.body.classList.toggle('ui-focus', uiMode === 'focus');
+      document.body.classList.toggle('ui-all', uiMode === 'all');
+      if (els.uiModeSeg) els.uiModeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.uimode === uiMode));
+      if (els.swTuningBox) els.swTuningBox.open = uiMode === 'all';
+      lastAgKey = '';
+      if (agState) renderAg();
+    }
+    if (els.uiModeSeg) {
+      els.uiModeSeg.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-uimode]');
+        if (b) applyUiMode(b.dataset.uimode);
+      });
+    }
+    if (els.btnCtxExpand) {
+      els.btnCtxExpand.addEventListener('click', () => {
+        ctxExpandedManual = !ctxExpandedManual;
+        renderCtxCard();
+      });
+    }
+
+    // Flow 1: Unified Natural-Language Intent Bar
+    function renderIntentPreview(dir) {
+      currentDirective = dir || null;
+      if (!els.intentPreview) return;
+      if (!dir) { els.intentPreview.classList.add('hidden'); return; }
+      const isDe = lang === 'de';
+      const intentTitles = isDe
+        ? { launch_swarm: '🐝 Agent Swarm', cleanup_sidebar: '🧹 Sidebar aufräumen', compact_context: '🗜 Smart Compaction', triage_blocked: '⚠ Problem lösen', workspace_analysis: '📂 Workspace-Analyse', board_add: '📋 Board-Aufgabe', monitor: '👁 Tasks überwachen', start_ag_task: '➕ Neuer Antigravity-Task', configure_model: '⚙ Modell & Cloud', ask_pm: '🤖 AntiDottie fragen' }
+        : { launch_swarm: '🐝 Agent Swarm', cleanup_sidebar: '🧹 Sidebar Cleanup', compact_context: '🗜 Smart Compaction', triage_blocked: '⚠ Triage Blocked Task', workspace_analysis: '📂 Workspace Analysis', board_add: '📋 Board Task', monitor: '👁 Supervise Tasks', start_ag_task: '➕ New Antigravity Task', configure_model: '⚙ Model & Cloud', ask_pm: '🤖 Ask AntiDottie' };
+      els.intentPreviewTitle.textContent = intentTitles[dir.intent] || dir.intent;
+      els.intentPreviewBy.textContent = dir.by === 'heuristic' ? (isDe ? '⚡ Sofort-Regel' : '⚡ Instant rule') : `🤖 ${dir.by}`;
+      els.intentPreviewWhy.textContent = isDe ? (dir.whyDe || dir.whyEn || '') : (dir.whyEn || dir.whyDe || '');
+      const pills = [];
+      if (dir.prefill?.workspacePath) pills.push(`📁 ${dir.prefill.workspacePath.replace(/\\/g, '/').split('/').filter(Boolean).pop()}`);
+      if (dir.intent === 'launch_swarm' && dir.prefill?.swarm) pills.push(`${dir.prefill.swarm.maxParallel}× ${dir.prefill.swarm.workerModel}`, `Main: ${dir.prefill.swarm.mainModel}`);
+      if (dir.intent === 'workspace_analysis') pills.push(dir.prefill?.allowWrite ? (isDe ? '✎ Schreibrechte' : '✎ Edit mode') : (isDe ? '🔒 Schreibgeschützt' : '🔒 Read-only'));
+      if (dir.intent === 'board_add' && dir.prefill?.boardTask) pills.push(`${dir.prefill.boardTask.project || 'Standard'}`, `Prio: ${dir.prefill.boardTask.priority}`);
+      if (dir.intent === 'start_ag_task' && dir.prefill?.model) pills.push(`Gemini: ${dir.prefill.model}`, '🗜 Autocompact');
+      els.intentPreviewPills.innerHTML = pills.map((p) => `<span class="stat" style="padding:1px 8px;font-size:11px;">${esc(p)}</span>`).join('');
+      const btns = [];
+      if (dir.primaryCta) {
+        btns.push(`<button type="button" class="btn btn-sm btn-primary" data-iact="${esc(dir.primaryCta.action)}">${esc(isDe ? dir.primaryCta.labelDe : dir.primaryCta.labelEn)}</button>`);
+      }
+      for (const sc of (dir.secondaryCtas || [])) {
+        btns.push(`<button type="button" class="btn btn-sm" data-iact="${esc(sc.action)}">${esc(isDe ? sc.labelDe : sc.labelEn)}</button>`);
+      }
+      btns.push(`<button type="button" class="btn btn-sm btn-link" data-iact="dismiss">${isDe ? 'Schließen' : 'Dismiss'}</button>`);
+      els.intentPreviewActions.innerHTML = btns.join('');
+      els.intentPreview.classList.remove('hidden');
+    }
+
+    async function runIntentRoute(useAi = true) {
+      const txt = (els.intentInput?.value || '').trim();
+      if (els.btnIntentClear) els.btnIntentClear.classList.toggle('hidden', !txt);
+      if (!txt) { renderIntentPreview(null); return; }
+      const seq = ++intentReqSeq;
+      try {
+        const res = await apiFetch('/api/ui/intent', {
+          method: 'POST',
+          body: JSON.stringify({ text: txt, lang, activeId: hostActiveId(), workspaces: workspaceUris, useAi }),
+        });
+        const data = await res.json();
+        if (seq !== intentReqSeq) return;
+        if (data?.ok && data.directive) renderIntentPreview(data.directive);
+      } catch { /* ignore transient */ }
+    }
+
+    async function executeIntentAction(action) {
+      const dir = currentDirective;
+      if (!dir || action === 'dismiss') { renderIntentPreview(null); return; }
+      const pre = dir.prefill || {};
+      if (action === 'preview_swarm' || action === 'open_swarm_tab') {
+        switchTab('swarm-tab');
+        els.swGoal.value = pre.prompt || els.intentInput.value.trim();
+        if (pre.swarm?.maxParallel) els.swMaxParallel.value = pre.swarm.maxParallel;
+        if (pre.swarm?.maxWaves) els.swMaxWaves.value = pre.swarm.maxWaves;
+        updateSwStartState();
+        renderIntentPreview(null);
+        if (action === 'preview_swarm') await triggerSwarmPreview();
+      } else if (action === 'open_cleanup_lens') {
+        switchTab('ag-tab');
+        setCleanupLens(true);
+        renderIntentPreview(null);
+      } else if (action === 'run_ai_audit') {
+        switchTab('ag-tab');
+        renderIntentPreview(null);
+        els.btnAiAudit?.click();
+      } else if (action === 'compact_task') {
+        switchTab('ag-tab');
+        const tid = dir.focusTaskId || resolveCtxTask()?.id || '';
+        renderIntentPreview(null);
+        if (tid) {
+          const r = await post('/api/ag/compact', { id: tid, continueAfter: true });
+          if (r) await applyCompactUiOutcome(r);
+        }
+      } else if (action === 'focus_attention') {
+        switchTab('ag-tab');
+        renderIntentPreview(null);
+        if (els.attFocusDeck && !els.attFocusDeck.classList.contains('hidden')) els.attFocusDeck.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (action === 'run_comm_check') {
+        switchTab('ag-tab');
+        renderIntentPreview(null);
+        els.btnCommCheckNow?.click();
+      } else if (action === 'spawn_advisor' && dir.focusTaskId) {
+        renderIntentPreview(null);
+        const r = await post('/api/ag/advisor', { id: dir.focusTaskId }, T().advisorNowSent);
+        if (r) { lastAgKey = ''; await refreshAg(); }
+      } else if (action === 'run_local_job') {
+        switchTab('tasks-tab');
+        setMode(pre.mode || 'pm');
+        setPrompt(pre.prompt || els.intentInput.value.trim(), false);
+        if (pre.workspacePath && [...els.wsSelect.options].some((o) => o.value === pre.workspacePath)) els.wsSelect.value = pre.workspacePath;
+        els.chkWrite.checked = Boolean(pre.allowWrite);
+        updateModeUi(); updateRunState();
+        renderIntentPreview(null);
+        els.promptInput.focus();
+      } else if (action === 'add_board_task') {
+        const bt = pre.boardTask || {};
+        const r = await post('/api/tasks', { project: bt.project || els.taskProjSelect.value || 'Standard', title: bt.title || els.intentInput.value.trim(), priority: bt.priority || 'medium' }, T().taskAdded);
+        if (r) { els.intentInput.value = ''; renderIntentPreview(null); switchTab('board-tab'); await refreshState(); }
+      } else if (action === 'supervise_running') {
+        const runningIds = (agState?.tasks || []).filter((x) => x.runState === 'running').map((x) => x.id);
+        renderIntentPreview(null);
+        if (runningIds.length) {
+          await post('/api/ag/bulk', { ids: runningIds, watch: true, keepAlive: true, autoCompact: true }, lang === 'de' ? `${runningIds.length} laufende Tasks werden betreut ✓` : `Supervising ${runningIds.length} running tasks ✓`);
+          lastAgKey = ''; await refreshAg();
+        }
+      } else if (action === 'enable_auto_watch') {
+        renderIntentPreview(null);
+        await post('/api/ag/settings', { autoWatchRunning: true }, T().svAutoWatchOn);
+        await refreshAg();
+      } else if (action === 'start_ag_task') {
+        switchTab('ag-tab');
+        if (els.optTaskCard) {
+          els.optTaskCard.open = true;
+          els.optRoughPrompt.value = pre.prompt || els.intentInput.value.trim();
+          if (pre.model && els.optModel) els.optModel.value = pre.model;
+          els.optKeep.checked = Boolean(pre.flags?.keepAlive);
+          els.optCompact.checked = Boolean(pre.flags?.autoCompact ?? true);
+          els.optSwarm.checked = false;
+          updateOptBtnState();
+          renderIntentPreview(null);
+          els.optTaskCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        $('ag-new-card').open = true;
+        els.agNewTitle.value = pre.title || '';
+        els.agNewPrompt.value = pre.prompt || els.intentInput.value.trim();
+        if (pre.model) els.agNewModel.value = pre.model;
+        els.agNewWatch.checked = true;
+        els.agNewKeep.checked = Boolean(pre.flags?.keepAlive);
+        els.agNewCompact.checked = Boolean(pre.flags?.autoCompact ?? true);
+        updateAgStartState();
+        renderIntentPreview(null);
+        $('ag-new-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (action === 'open_llm_config') {
+        els.llmCfgPanel.classList.remove('hidden');
+        renderIntentPreview(null);
+      }
+    }
+
+    if (els.intentInput) {
+      els.intentInput.addEventListener('input', () => {
+        clearTimeout(intentTimer);
+        const val = els.intentInput.value.trim();
+        if (els.btnIntentClear) els.btnIntentClear.classList.toggle('hidden', !val);
+        if (!val) { renderIntentPreview(null); return; }
+        intentTimer = setTimeout(() => runIntentRoute(true), 450);
+      });
+      els.intentInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); clearTimeout(intentTimer); runIntentRoute(true); }
+        if (e.key === 'Escape') { els.intentInput.value = ''; renderIntentPreview(null); els.btnIntentClear.classList.add('hidden'); }
+      });
+    }
+    if (els.btnIntentGo) els.btnIntentGo.addEventListener('click', () => { clearTimeout(intentTimer); runIntentRoute(true); });
+    if (els.btnIntentClear) els.btnIntentClear.addEventListener('click', () => { els.intentInput.value = ''; els.btnIntentClear.classList.add('hidden'); renderIntentPreview(null); });
+    if (els.intentPreviewActions) {
+      els.intentPreviewActions.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-iact]');
+        if (b) executeIntentAction(b.dataset.iact);
+      });
+    }
+
+    // Flow 3: "Needs You Now" Focus Deck + AI Reply Chips
+    async function ensureReplyChips(task) {
+      const ck = `${task.id}|${lang}|${task.attentionReason || ''}`;
+      if (replyChipCache[ck] || replyChipInFlight.has(ck)) return;
+      replyChipInFlight.add(ck);
+      try {
+        const res = await apiFetch('/api/ag/suggest-replies', {
+          method: 'POST',
+          body: JSON.stringify({ id: task.id, lang, useAi: isModelActive() }),
+        });
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.chips)) {
+          replyChipCache[ck] = data;
+          lastAttDeckKey = '';
+          renderAttFocusDeck();
+        }
+      } catch { /* ignore */ } finally {
+        replyChipInFlight.delete(ck);
+      }
+    }
+
+    function renderAttFocusDeck() {
+      if (!els.attFocusDeck || !agState) return;
+      const t = T();
+      const attTasks = (agState.tasks || []).filter((x) => x.status !== 'missing' && (x.needsAttention || x.status === 'asks'));
+      els.attFocusDeck.classList.toggle('hidden', attTasks.length === 0 || cleanupLensMode);
+      if (!attTasks.length) return;
+      els.attDeckCount.textContent = String(attTasks.length);
+      for (const x of attTasks.slice(0, 3)) ensureReplyChips(x);
+      const dk = JSON.stringify([lang, attTasks.map((x) => [x.id, x.title, x.attentionKind, x.attentionReason, replyChipCache[`${x.id}|${lang}|${x.attentionReason || ''}`]?.by || ''])]);
+      const ae = document.activeElement;
+      if (dk === lastAttDeckKey || (ae && els.attFocusDeck.contains(ae) && ae.tagName === 'INPUT')) return;
+      lastAttDeckKey = dk;
+      els.attDeckList.innerHTML = attTasks.slice(0, 4).map((x) => {
+        const ck = `${x.id}|${lang}|${x.attentionReason || ''}`;
+        const sug = replyChipCache[ck];
+        const chipsHtml = (sug?.chips || []).map((ch, idx) => `<button type="button" class="reply-chip" data-deck-chip="${idx}" data-id="${esc(x.id)}" title="${esc(ch.message)}">${esc(ch.label)}</button>`).join('');
+        return `<div class="att-deck-item">
+          <div class="ctx-top" style="margin-bottom:4px;">
+            <strong style="font-size:13px;">${esc(x.title)}</strong>
+            <span class="stat" style="padding:1px 7px;font-size:11px;">${esc(x.attentionKind || x.status || 'attention')}</span>
+          </div>
+          ${x.attentionReason ? `<div class="muted" style="font-size:12px;margin-bottom:6px;">${esc(x.attentionReason)}</div>` : ''}
+          ${chipsHtml ? `<div class="reply-chips">${chipsHtml}</div>` : ''}
+          <div class="row-tight" style="margin-top:6px;">
+            <input type="text" data-deck-msg="${esc(x.id)}" placeholder="${esc(t.sendPh)}" style="flex:1 1 180px;padding:5px 8px;font-size:12px;">
+            <button type="button" class="btn btn-sm btn-primary" data-deck-act="send" data-id="${esc(x.id)}">${esc(t.sendBtn)}</button>
+            <button type="button" class="btn btn-sm" data-deck-act="advisor" data-id="${esc(x.id)}">${esc(t.attSolveBtn)}</button>
+            ${window.sidecar?.ui?.toggleConversation ? `<button type="button" class="btn btn-sm" data-deck-act="open" data-id="${esc(x.id)}">↗</button>` : ''}
+            ${x.needsAttention ? `<button type="button" class="btn btn-sm" data-deck-act="ack" data-id="${esc(x.id)}">${esc(t.attAckBtn)}</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+    if (els.attDeckList) {
+      els.attDeckList.addEventListener('click', async (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        const id = b.dataset.id; if (!id) return;
+        if (b.dataset.deckChip !== undefined) {
+          const task = (agState?.tasks || []).find((x) => x.id === id);
+          const ck = `${id}|${lang}|${task?.attentionReason || ''}`;
+          const chip = replyChipCache[ck]?.chips?.[Number(b.dataset.deckChip)];
+          if (!chip) return;
+          b.disabled = true;
+          const r = await post('/api/ag/send', { id, message: chip.message }, T().msgSent);
+          b.disabled = false;
+          if (r) { lastAttDeckKey = ''; lastAgKey = ''; await refreshAg(); }
+        } else if (b.dataset.deckAct === 'send') {
+          const inp = els.attDeckList.querySelector(`input[data-deck-msg="${id}"]`);
+          const msg = (inp?.value || '').trim(); if (!msg) return;
+          b.disabled = true;
+          const r = await post('/api/ag/send', { id, message: msg }, T().msgSent);
+          b.disabled = false;
+          if (r) { if (inp) inp.value = ''; lastAttDeckKey = ''; lastAgKey = ''; await refreshAg(); }
+        } else if (b.dataset.deckAct === 'advisor') {
+          b.disabled = true;
+          const r = await post('/api/ag/advisor', { id }, T().advisorNowSent);
+          b.disabled = false;
+          if (r) { lastAttDeckKey = ''; lastAgKey = ''; await refreshAg(); }
+        } else if (b.dataset.deckAct === 'open') {
+          if (window.sidecar?.ui?.toggleConversation) window.sidecar.ui.toggleConversation(id);
+        } else if (b.dataset.deckAct === 'ack') {
+          const r = await post('/api/ag/reset', { id }, T().resetDone);
+          if (r) { lastAttDeckKey = ''; lastAgKey = ''; await refreshAg(); }
+        }
+      });
+    }
+
+    // Flow 4: Sidebar Cleanup Lens
+    function setCleanupLens(on) {
+      cleanupLensMode = Boolean(on);
+      if (els.ctxCard) els.ctxCard.classList.toggle('hidden', cleanupLensMode);
+      if (els.svCard) els.svCard.classList.toggle('hidden', cleanupLensMode);
+      if ($('ag-new-card')) $('ag-new-card').classList.toggle('hidden', cleanupLensMode);
+      if (els.btnCleanupLens) els.btnCleanupLens.textContent = cleanupLensMode
+        ? (lang === 'de' ? '✕ Aufräumen beenden' : '✕ Exit Cleanup')
+        : (lang === 'de' ? '🧹 Aufräum-Ansicht' : '🧹 Cleanup Lens');
+      if (cleanupLensMode && agState?.tasks) {
+        selected.clear();
+        for (const x of agState.tasks) {
+          if ((x.audit?.verdict === 'verified_done' || isFinishedSelectable(x)) && !x.pinned && x.runState === 'idle') {
+            selected.add(x.id);
+          }
+        }
+      }
+      if (els.cleanupLensBar) els.cleanupLensBar.classList.toggle('hidden', !cleanupLensMode);
+      lastAgKey = '';
+      if (agState) renderAg();
+    }
+    if (els.btnCleanupLens) els.btnCleanupLens.addEventListener('click', () => setCleanupLens(!cleanupLensMode));
+
+    function renderCleanupLens(list, dupMap) {
+      const isDe = lang === 'de';
+      const safe = [], incomplete = [], glance = [];
+      for (const x of list) {
+        if (x.pinned || x.runState === 'running') continue;
+        if (x.audit?.verdict === 'verified_done' || (!x.audit && isFinishedSelectable(x))) safe.push(x);
+        else if (x.audit?.verdict === 'incomplete') incomplete.push(x);
+        else glance.push(x);
+      }
+      if (els.cleanupLensBar) {
+        els.cleanupLensBar.innerHTML = `<div class="ctx-top" style="gap:8px;flex-wrap:wrap;">
+          <div><strong style="font-size:13px;">🧹 ${isDe ? 'Aufräum-Ansicht aktiv' : 'Cleanup Lens Active'}</strong>
+          <div class="muted" style="font-size:12px;">${isDe ? `${selected.size} markiert · ${safe.length} sicher archivierbar · ${incomplete.length} offen` : `${selected.size} selected · ${safe.length} safe to archive · ${incomplete.length} incomplete`}</div></div>
+          <div class="row-tight">
+            <button type="button" class="btn btn-sm btn-primary" id="cl-archive-sel" ${selected.size ? '' : 'disabled'}>📦 ${isDe ? `Archivieren (${selected.size})` : `Archive (${selected.size})`}</button>
+            <button type="button" class="btn btn-sm btn-danger" id="cl-delete-sel" ${selected.size ? '' : 'disabled'}>🗑 ${isDe ? 'Löschen' : 'Delete'}</button>
+            <button type="button" class="btn btn-sm" id="cl-exit">✕ ${isDe ? 'Fertig' : 'Done'}</button>
+          </div>
+        </div>`;
+        $('cl-exit')?.addEventListener('click', () => setCleanupLens(false));
+        $('cl-archive-sel')?.addEventListener('click', () => $('bulk-archive')?.click());
+        $('cl-delete-sel')?.addEventListener('click', () => $('bulk-delete')?.click());
+      }
+      const bucketHtml = (title, items, openDefault) => `<details class="cleanup-bucket" ${openDefault ? 'open' : ''}>
+        <summary><span>${esc(title)}</span><span class="stat" style="padding:1px 7px;font-size:11px;">${items.length}</span></summary>
+        <div style="margin-top:8px;">${items.length ? items.map((x) => {
+          const dup = (dupMap[String(x.title || '').trim().toLowerCase()] || 1) > 1;
+          return `<div class="ag-row" style="padding:7px 9px;margin-bottom:5px;">
+            <div class="ag-main" style="align-items:center;">
+              <input type="checkbox" data-sel="${esc(x.id)}" ${selected.has(x.id) ? 'checked' : ''}>
+              <div class="ag-info">
+                <div class="ag-title-row">
+                  <div class="ag-title" style="font-size:12.5px;">${esc(x.title)} ${dup ? `<span class="ag-short-id is-dup">#${esc(String(x.id).slice(0, 8))}</span>` : ''}</div>
+                  ${window.sidecar?.ui?.toggleConversation ? `<button type="button" class="btn btn-sm btn-ico" data-act="open" data-id="${esc(x.id)}">↗</button>` : ''}
+                </div>
+                ${x.audit?.reason ? `<div class="muted" style="font-size:11.5px;">${esc(x.audit.reason)}</div>` : (x.lastExcerpt ? `<div class="muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(x.lastExcerpt.slice(0, 120))}</div>` : '')}
+              </div>
+            </div>
+          </div>`;
+        }).join('') : `<div class="muted" style="font-size:12px;">${isDe ? 'Keine Einträge.' : 'No items.'}</div>`}</div>
+      </details>`;
+      els.agList.innerHTML = [
+        bucketHtml(isDe ? '✅ Sicher archivierbar' : '✅ Safe to archive', safe, true),
+        bucketHtml(isDe ? '⚠ Noch unvollständig' : '⚠ Incomplete', incomplete, incomplete.length > 0),
+        bucketHtml(isDe ? '❓ Kurz prüfen' : '❓ Needs quick glance', glance, false),
+      ].join('');
+    }
+
+    // Flow 6: Editable Wave-1 Swarm Plan Preview
+    function renderSwarmPreview() {
+      if (!els.swPlanPreview) return;
+      if (!swPreviewPlan || !Array.isArray(swPreviewPlan.subtasks) || !swPreviewPlan.subtasks.length) {
+        els.swPlanPreview.classList.add('hidden');
+        updateSwStartState();
+        return;
+      }
+      const isDe = lang === 'de';
+      els.swPreviewBy.textContent = swPreviewPlan.plannedBy === 'deterministic' ? (isDe ? '⚡ Offline-Splitter' : '⚡ Offline splitter') : `🤖 ${swPreviewPlan.plannedBy}`;
+      els.swPreviewSummary.textContent = swPreviewPlan.summary || '';
+      els.swPreviewList.innerHTML = swPreviewPlan.subtasks.map((sub, idx) => `<div class="sw-sub-item" data-sub-idx="${idx}">
+        <div class="ctx-top" style="margin-bottom:4px;">
+          <strong style="font-size:12px;">Worker ${idx + 1}</strong>
+          ${swPreviewPlan.subtasks.length > 1 ? `<button type="button" class="btn btn-sm btn-link" data-sub-del="${idx}">✕</button>` : ''}
+        </div>
+        <input type="text" data-sub-title="${idx}" value="${esc(sub.title || '')}" placeholder="Title">
+        <input type="text" data-sub-scope="${idx}" value="${esc(sub.scope || '')}" placeholder="Scope">
+      </div>`).join('');
+      els.swPlanPreview.classList.remove('hidden');
+      updateSwStartState();
+    }
+    async function triggerSwarmPreview() {
+      const goal = els.swGoal.value.trim(); if (!goal) return;
+      swPreviewBusy = true; updateSwStartState();
+      if (els.btnSwPreview) els.btnSwPreview.textContent = lang === 'de' ? '⏳ Plane Welle 1…' : '⏳ Planning Wave 1…';
+      const r = await post('/api/ag/swarm/preview', {
+        goal,
+        maxParallel: Number(els.swMaxParallel.value || 4),
+        workspacePath: els.swWs.value.trim(),
+        instructions: els.swInstr.value.trim(),
+      });
+      swPreviewBusy = false;
+      if (els.btnSwPreview) els.btnSwPreview.textContent = lang === 'de' ? '🧠 Welle-1-Plan vorschlagen' : '🧠 Preview Wave-1 Plan';
+      if (r?.plan) { swPreviewPlan = r.plan; renderSwarmPreview(); }
+      updateSwStartState();
+    }
+    if (els.btnSwPreview) els.btnSwPreview.addEventListener('click', triggerSwarmPreview);
+    if (els.btnSwPreviewClose) els.btnSwPreviewClose.addEventListener('click', () => { swPreviewPlan = null; renderSwarmPreview(); });
+    if (els.swPreviewList) {
+      els.swPreviewList.addEventListener('input', (e) => {
+        const el = e.target; if (!swPreviewPlan?.subtasks) return;
+        if (el.dataset.subTitle !== undefined) swPreviewPlan.subtasks[Number(el.dataset.subTitle)].title = el.value;
+        if (el.dataset.subScope !== undefined) swPreviewPlan.subtasks[Number(el.dataset.subScope)].scope = el.value;
+      });
+      els.swPreviewList.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-sub-del]'); if (!b || !swPreviewPlan?.subtasks) return;
+        swPreviewPlan.subtasks.splice(Number(b.dataset.subDel), 1);
+        renderSwarmPreview();
+      });
+    }
+
+    // Phase 1: Filterable Activity Log with click-to-jump
+    function renderLogEvents(events = []) {
+      const t = T();
+      const q = (els.logSearch?.value || '').trim().toLowerCase();
+      const evKey = JSON.stringify([lang, logFilter, q, events.map((e) => e.t + e.kind)]);
+      if (evKey === lastEventsKey) return;
+      lastEventsKey = evKey;
+      const filtered = events.filter((e) => {
+        if (logFilter === 'attention' && !['attention', 'discuss', 'advisor'].includes(e.kind)) return false;
+        if (logFilter === 'compact' && e.kind !== 'compact') return false;
+        if (logFilter === 'swarm' && !/swarm/i.test(`${e.title || ''} ${e.text || ''}`)) return false;
+        if (logFilter === 'audit' && e.kind !== 'audit') return false;
+        if (logFilter === 'error' && e.kind !== 'error') return false;
+        if (q && !`${e.title || ''} ${e.text || ''} ${e.kind || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      els.agEvents.innerHTML = filtered.length
+        ? filtered.map((e) => `<div class="ev ${e.id ? 'is-clickable' : ''}" ${e.id ? `data-ev-id="${esc(e.id)}"` : ''}><div class="ev-ico">${EVENT_ICONS[e.kind] || '•'}</div><div class="ev-body"><strong>${esc(e.title || '')}</strong> ${esc(e.text)}<div class="ev-time">${esc(new Date(e.t).toLocaleString(t.dateLocale))}</div></div></div>`).join('')
+        : `<div class="empty-state">${esc(t.logEmpty)}</div>`;
+    }
+    if (els.logFilterSeg) {
+      els.logFilterSeg.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-lf]'); if (!b) return;
+        logFilter = b.dataset.lf;
+        els.logFilterSeg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.lf === logFilter));
+        lastEventsKey = '';
+        renderLogEvents(agState?.events || []);
+      });
+    }
+    if (els.logSearch) els.logSearch.addEventListener('input', () => { lastEventsKey = ''; renderLogEvents(agState?.events || []); });
+    els.agEvents.addEventListener('click', (e) => {
+      const row = e.target.closest('.ev[data-ev-id]'); if (!row) return;
+      const tid = row.dataset.evId;
+      switchTab('ag-tab');
+      expanded.add(tid);
+      lastAgKey = '';
+      renderAg();
+      setTimeout(() => { els.agList.querySelector(`[data-row="${tid}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+    });
+
+    /* ---------- Start New Task with Optimized Prompt ---------- */
+    let optBusy = false, optResult = null, optSubtasks = [], optLaunching = false;
+    function populateFolderSelects(hist) {
+      const workList = hist?.workFolders || [];
+      const toolsList = hist?.toolsFolders || [];
+      const noneLbl = lang === 'de' ? '(Kein Ordner ausgewählt)' : '(No folder selected)';
+      if (els.optWorkSel) {
+        const prev = els.optWorkSel.value;
+        els.optWorkSel.innerHTML = `<option value="">${esc(noneLbl)}</option>` + workList.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        if (prev && workList.includes(prev)) els.optWorkSel.value = prev;
+        else if (workList.length && !els.optWorkCustom.value.trim()) { els.optWorkSel.value = workList[0]; els.optWorkCustom.value = workList[0]; }
+      }
+      if (els.optToolsSel) {
+        const prev = els.optToolsSel.value;
+        els.optToolsSel.innerHTML = `<option value="">${esc(noneLbl)}</option>` + toolsList.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        if (prev && toolsList.includes(prev)) els.optToolsSel.value = prev;
+      }
+    }
+    async function loadFolderHistoryUi() {
+      try {
+        const wsParam = workspaceUris.length ? `?workspaces=${encodeURIComponent(JSON.stringify(workspaceUris))}` : '';
+        const res = await apiFetch(`/api/folders/history${wsParam}`, { method: 'GET' });
+        const d = await res.json();
+        if (d?.ok) populateFolderSelects(d);
+      } catch {}
+    }
+    function updateOptBtnState() {
+      if (!els.btnOptRun) return;
+      const hasPrompt = (els.optRoughPrompt?.value || '').trim().length > 0;
+      els.btnOptRun.disabled = optBusy || !hasPrompt;
+      if (els.btnOptRefine) els.btnOptRefine.disabled = optBusy || !hasPrompt;
+      const isSwarm = Boolean(els.optSwarm?.checked);
+      if (els.optSwarmBox) els.optSwarmBox.classList.toggle('hidden', !isSwarm || !optResult);
+      if (els.btnOptLaunch) {
+        els.btnOptLaunch.disabled = optLaunching || !(els.optFinalPrompt?.value || '').trim() || !agState?.available;
+        els.btnOptLaunch.textContent = optLaunching
+          ? (lang === 'de' ? '⏳ Starte…' : '⏳ Launching…')
+          : isSwarm
+            ? (lang === 'de' ? `🐝 Optimierten Swarm starten (Main + ${optSubtasks.length || 2} Worker)` : `🐝 Launch Optimized Swarm (Main + ${optSubtasks.length || 2} Workers)`)
+            : (lang === 'de' ? '🚀 Optimierten Task starten' : '🚀 Start Optimized Task');
+      }
+    }
+    function renderOptSubtasks() {
+      if (!els.optSubtasksList) return;
+      els.optSubtasksList.innerHTML = optSubtasks.map((sub, idx) => `<div class="sw-sub-item">
+        <div class="ctx-top" style="margin-bottom:4px;">
+          <strong style="font-size:12px;">Subtask ${idx + 1}</strong>
+          ${optSubtasks.length > 1 ? `<button type="button" class="btn btn-sm btn-link" data-optsub-del="${idx}">✕</button>` : ''}
+        </div>
+        <input type="text" data-optsub-title="${idx}" value="${esc(sub.title || '')}" placeholder="Title">
+        <input type="text" data-optsub-scope="${idx}" value="${esc(sub.scope || '')}" placeholder="Scope / files owned">
+      </div>`).join('');
+      updateOptBtnState();
+    }
+    function renderOptResult(res) {
+      optResult = res;
+      if (!res) { els.optReviewBox?.classList.add('hidden'); updateOptBtnState(); return; }
+      const isDe = lang === 'de';
+      els.optBy.textContent = res.by === 'deterministic' ? (isDe ? '⚡ Regel-Analyse' : '⚡ Offline study') : `🤖 ${res.by}`;
+      if (Array.isArray(res.findings) && res.findings.length) {
+        els.optFindings.innerHTML = `<strong>${isDe ? '🔍 Gefundener Projekt- & Tools-Kontext:' : '🔍 Discovered Project & Tools Context:'}</strong><ul>${res.findings.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`;
+        els.optFindings.classList.remove('hidden');
+      } else {
+        els.optFindings.classList.add('hidden');
+      }
+      els.optSwarmSuggest.classList.toggle('hidden', !res.recommendSwarm || els.optSwarm.checked);
+      els.optTitle.value = res.title || '';
+      els.optFinalPrompt.value = res.optimizedPrompt || '';
+      if (res.recommendedModel && els.optModel) els.optModel.value = res.recommendedModel;
+      optSubtasks = (res.subtasks?.length ? res.subtasks : (res.suggestedSubtasks || [])).map((s) => ({ ...s }));
+      renderOptSubtasks();
+      els.optReviewBox.classList.remove('hidden');
+      updateOptBtnState();
+    }
+    async function runPromptOptimization(correctionText = '') {
+      const roughPrompt = (els.optRoughPrompt?.value || '').trim();
+      if (!roughPrompt) return;
+      optBusy = true;
+      updateOptBtnState();
+      const isDe = lang === 'de';
+      els.btnOptRun.textContent = isDe ? '⏳ Studiere Ordner & optimiere…' : '⏳ Studying folders & optimizing…';
+      els.optStatusHint.textContent = els.optDeepGemini.checked
+        ? (isDe ? 'Gemini Pro analysiert Ordner & erstellt Prompt…' : 'Gemini Pro analyzing folders & crafting prompt…')
+        : (isDe ? 'Scanne Arbeits- & Tools-Ordner…' : 'Scanning work & tools folders…');
+      const r = await post('/api/ag/optimize-prompt', {
+        roughPrompt,
+        workFolder: (els.optWorkCustom?.value || els.optWorkSel?.value || '').trim(),
+        toolsFolder: (els.optToolsCustom?.value || els.optToolsSel?.value || '').trim(),
+        swarmMode: Boolean(els.optSwarm?.checked),
+        deepGemini: Boolean(els.optDeepGemini?.checked),
+        correction: correctionText,
+        previousDraft: correctionText ? (els.optFinalPrompt?.value || '') : '',
+        lang,
+        workspaces: workspaceUris,
+      });
+      optBusy = false;
+      els.btnOptRun.textContent = isDe ? '🧠 Ordner studieren & Prompt optimieren' : '🧠 Study Folders & Optimize Prompt';
+      els.optStatusHint.textContent = '';
+      if (r?.folders) populateFolderSelects(r.folders);
+      if (r?.result) {
+        els.optCorrection.value = '';
+        renderOptResult(r.result);
+      }
+      updateOptBtnState();
+    }
+    if (els.optWorkSel) els.optWorkSel.addEventListener('change', () => { els.optWorkCustom.value = els.optWorkSel.value; });
+    if (els.optToolsSel) els.optToolsSel.addEventListener('change', () => { els.optToolsCustom.value = els.optToolsSel.value; });
+    if (els.optRoughPrompt) els.optRoughPrompt.addEventListener('input', updateOptBtnState);
+    if (els.optFinalPrompt) els.optFinalPrompt.addEventListener('input', updateOptBtnState);
+    if (els.optSwarm) els.optSwarm.addEventListener('change', () => {
+      if (els.optSwarm.checked && optResult) {
+        els.optSwarmSuggest.classList.add('hidden');
+        if (!optSubtasks.length && optResult.suggestedSubtasks?.length) optSubtasks = optResult.suggestedSubtasks.map((s) => ({ ...s }));
+        renderOptSubtasks();
+      }
+      updateOptBtnState();
+    });
+    if (els.btnOptEnableSwarm) els.btnOptEnableSwarm.addEventListener('click', () => {
+      els.optSwarm.checked = true;
+      els.optSwarmSuggest.classList.add('hidden');
+      if (!optSubtasks.length && optResult?.suggestedSubtasks?.length) optSubtasks = optResult.suggestedSubtasks.map((s) => ({ ...s }));
+      renderOptSubtasks();
+    });
+    if (els.btnOptRun) els.btnOptRun.addEventListener('click', () => runPromptOptimization(''));
+    if (els.btnOptRefine) els.btnOptRefine.addEventListener('click', () => runPromptOptimization((els.optCorrection?.value || '').trim()));
+    if (els.optCorrection) els.optCorrection.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runPromptOptimization(els.optCorrection.value.trim()); } });
+    if (els.btnOptAddSub) els.btnOptAddSub.addEventListener('click', () => {
+      optSubtasks.push({ title: `Subtask ${optSubtasks.length + 1}`, scope: els.optWorkCustom.value.trim() || 'Workspace', prompt: els.optFinalPrompt.value.trim(), deliverable: '' });
+      renderOptSubtasks();
+    });
+    if (els.optSubtasksList) {
+      els.optSubtasksList.addEventListener('input', (e) => {
+        const el = e.target;
+        if (el.dataset.optsubTitle !== undefined) optSubtasks[Number(el.dataset.optsubTitle)].title = el.value;
+        if (el.dataset.optsubScope !== undefined) optSubtasks[Number(el.dataset.optsubScope)].scope = el.value;
+      });
+      els.optSubtasksList.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-optsub-del]'); if (!b) return;
+        optSubtasks.splice(Number(b.dataset.optsubDel), 1);
+        renderOptSubtasks();
+      });
+    }
+    if (els.btnOptReset) els.btnOptReset.addEventListener('click', () => {
+      els.optRoughPrompt.value = ''; els.optCorrection.value = ''; optSubtasks = []; renderOptResult(null);
+    });
+    if (els.btnOptLaunch) els.btnOptLaunch.addEventListener('click', async () => {
+      const finalPrompt = (els.optFinalPrompt?.value || '').trim();
+      if (!finalPrompt) return;
+      optLaunching = true; updateOptBtnState();
+      const workFolder = (els.optWorkCustom?.value || els.optWorkSel?.value || '').trim();
+      const toolsFolder = (els.optToolsCustom?.value || els.optToolsSel?.value || '').trim();
+      let r = null;
+      if (els.optSwarm.checked) {
+        r = await post('/api/ag/swarm/start', {
+          title: els.optTitle.value.trim(),
+          goal: finalPrompt,
+          workspacePath: workFolder,
+          toolsFolder,
+          mainModel: 'pro',
+          workerModel: els.optModel?.value || 'flash',
+          maxParallel: Math.max(2, Math.min(8, optSubtasks.length || 3)),
+          maxWaves: Number(els.optMaxWaves?.value || 3),
+          autoNextWave: true,
+          autoArchiveWorkers: true,
+          subtasks: optSubtasks.length ? optSubtasks : null,
+        }, T().swStartedToast);
+        if (r) { switchTab('swarm-tab'); lastSwarmKey = ''; }
+      } else {
+        r = await post('/api/ag/start', {
+          title: els.optTitle.value.trim(),
+          prompt: finalPrompt,
+          model: els.optModel?.value || 'flash',
+          watch: true,
+          keepAlive: Boolean(els.optKeep?.checked),
+          autoCompact: Boolean(els.optCompact?.checked),
+          askOnStop: Boolean(els.optAsk?.checked),
+          spawnAdvisor: Boolean(els.optAdvisor?.checked),
+          workFolder,
+          toolsFolder,
+        }, T().agStartedToast);
+      }
+      optLaunching = false;
+      if (r) {
+        els.optRoughPrompt.value = '';
+        els.optCorrection.value = '';
+        optSubtasks = [];
+        renderOptResult(null);
+        els.optTaskCard.open = false;
+        lastAgKey = '';
+        await Promise.all([refreshAg(true), loadFolderHistoryUi()]);
+      }
+      updateOptBtnState();
+    });
+
     /* ---------- Init ---------- */
     applyI18n();
     const savedMode = store.get('mode', 'pm');
     if (I18N.en.modeLabels[savedMode]) { const r = document.querySelector(`input[name="mode"][value="${savedMode}"]`); if (r) r.checked = true; }
     els.promptInput.value = store.get('draft', '');
-    if (store.get('helpOpen', '1') === '0') els.helpBox.open = false;
+    els.helpBox.open = store.get('helpOpen', '0') === '1';
+    applyUiMode(uiMode);
+    loadFolderHistoryUi();
     els.agFilter.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === agFilter));
     els.agSort.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.sort === agSort));
     updateModeUi(); onPromptChanged(); updateAgStartState(); updateSwStartState();
