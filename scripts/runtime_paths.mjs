@@ -86,9 +86,9 @@ export function readPluginVersion(pluginRoot = '') {
   ];
   for (const p of candidates) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
       if (parsed?.version) return String(parsed.version).trim();
     } catch {}
   }
-  return '1.2.6';
+  return '1.2.7';
 }

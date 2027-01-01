@@ -138,10 +138,21 @@ export async function superviseTask({
   return submitCommand(cmd, { waitSec: 15, dataDir });
 }
 
-export async function compactTask({ task_id, continue_after = null, source = 'mcp', dataDir } = {}) {
+export async function compactTask({
+  task_id,
+  continue_after = null,
+  focus_instructions = '',
+  force_rollover = false,
+  archive_previous = null,
+  source = 'mcp',
+  dataDir,
+} = {}) {
   const cmd = { type: 'compact', taskId: String(task_id || ''), source };
   if (continue_after !== null && continue_after !== undefined) cmd.continueAfter = Boolean(continue_after);
-  return submitCommand(cmd, { waitSec: 45, dataDir });
+  if (focus_instructions) cmd.focusInstructions = String(focus_instructions);
+  if (force_rollover) cmd.forceRollover = true;
+  if (archive_previous !== null && archive_previous !== undefined) cmd.archivePrevious = Boolean(archive_previous);
+  return submitCommand(cmd, { waitSec: 60, dataDir });
 }
 
 export async function askTask({ task_id, message = '', source = 'mcp', dataDir } = {}) {

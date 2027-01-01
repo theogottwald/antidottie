@@ -25,7 +25,7 @@ const clampInt = (v, lo, hi, d) => {
 const safeModel = (m, def = 'flash') => (ag.isAllowedAgModel(m) ? String(m).trim() : def);
 const clip = (s, n) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim();
-  return t.length > n ? t.slice(0, n - 1) + '…' : t;
+  return t.length > n ? t.slice(0, n - 1) + 'â€¦' : t;
 };
 const isEn = () => ctx?.activeLang?.() === 'en';
 const L = (de, en) => (isEn() ? en : de);
@@ -97,7 +97,7 @@ function sanitizeSubtasks(rawList, maxParallel, fallbackGoal) {
       title: baseTitle || 'Execute ToDo Target',
       scope: 'End-to-end execution',
       prompt: single,
-      deliverable: L('Vollständiges Ergebnis und Nachweis.', 'Complete result and verification.'),
+      deliverable: L('VollstÃ¤ndiges Ergebnis und Nachweis.', 'Complete result and verification.'),
     }];
   }
   return [
@@ -105,13 +105,13 @@ function sanitizeSubtasks(rawList, maxParallel, fallbackGoal) {
       title: L(`Analyse & Umsetzung: ${baseTitle}`, `Analysis & Implementation: ${baseTitle}`),
       scope: L('Kernimplementierung', 'Core analysis & implementation'),
       prompt: `${single}\n\nFocus on core analysis and implementation of all requested deliverables.`,
-      deliverable: L('Umgesetzte Änderungen / Kernbefunde.', 'Implemented deliverables / core findings.'),
+      deliverable: L('Umgesetzte Ã„nderungen / Kernbefunde.', 'Implemented deliverables / core findings.'),
     },
     {
-      title: L(`Prüfung & Tests: ${baseTitle}`, `Verification & Edge-Case Audit: ${baseTitle}`),
-      scope: L('Tests, Qualität & Randfälle', 'Tests, verification & edge cases'),
+      title: L(`PrÃ¼fung & Tests: ${baseTitle}`, `Verification & Edge-Case Audit: ${baseTitle}`),
+      scope: L('Tests, QualitÃ¤t & RandfÃ¤lle', 'Tests, verification & edge cases'),
       prompt: `${single}\n\nFocus on verifying edge cases, running checks/tests, and listing any gaps without duplicating core edits.`,
-      deliverable: L('Test- und Prüfprotokoll inkl. offener Lücken.', 'Verification & test report including open gaps.'),
+      deliverable: L('Test- und PrÃ¼fprotokoll inkl. offener LÃ¼cken.', 'Verification & test report including open gaps.'),
     },
   ];
 }
@@ -121,7 +121,7 @@ export async function planWaveSubtasks(goal, { maxParallel = 4, instructions = '
   const ep = ctx?.getModelEndpoint?.();
   if (ep?.host && ep?.port) {
     try {
-      const model = await probeLocalModel(ep.host, ep.port, 2500, ep.cloudFallback || null);
+      const model = await probeLocalModel(ep.host, ep.port, 2500, ep.cloudFallback || null, { localEnabled: ep.localEnabled !== false });
       if (model?.enabled) {
         const sys = 'You decompose a software/engineering ToDo target into disjoint parallel subtasks for autonomous AI agents. Reply ONLY with JSON.';
         const user = [
@@ -132,7 +132,7 @@ export async function planWaveSubtasks(goal, { maxParallel = 4, instructions = '
           `Split into 2 to ${cap} disjoint parallel subtasks with NO overlapping file writes.`,
           'Return strictly: {"summary":"short overview","subtasks":[{"title":"short title","scope":"files or module owned","prompt":"self-contained actionable instructions","deliverable":"expected verified output"}]}',
         ].filter(Boolean).join('\n');
-        const raw = await chatLocal(model, [{ role: 'system', content: sys }, { role: 'user', content: user }], { maxTokens: 1200 });
+        const raw = await chatLocal(model, [{ role: 'system', content: sys }, { role: 'user', content: user }], { maxTokens: 32768 });
         const parsed = extractJson(raw);
         if (parsed && Array.isArray(parsed.subtasks) && parsed.subtasks.length) {
           return {
@@ -169,25 +169,25 @@ function buildMainTaskPrompt(swarm, waveSubtasks) {
       '',
       '## Coordinator Rules',
       '1. AntiDottie has ALREADY started these parallel worker agents and will automatically track them, archive finished subtask chats, and send you a Wave Report with all collected results + transcript paths.',
-      '2. Do NOT spawn your own subagents or duplicate workers right now — establish crisp acceptance criteria for the ToDo Target and wait for AntiDottie\'s Wave 1 Report.',
+      '2. Do NOT spawn your own subagents or duplicate workers right now â€” establish crisp acceptance criteria for the ToDo Target and wait for AntiDottie\'s Wave 1 Report.',
       '3. When you receive each Wave Report, verify the outputs against the ToDo Target (and run quick checks if needed) and finish your reply with the exact `ad-swarm-decision` block requested in the report.',
     ].filter(Boolean).join('\n');
   }
   return [
-    `Du bist der **Haupt-Koordinator-Task** für den AntiDottie Agent Swarm \`${swarm.id}\` (${swarm.title}).`,
+    `Du bist der **Haupt-Koordinator-Task** fÃ¼r den AntiDottie Agent Swarm \`${swarm.id}\` (${swarm.title}).`,
     '',
     '## Master ToDo-Ziel (ToDo Target)',
     swarm.goal,
     swarm.workspacePath ? `\nWorkspace: ${swarm.workspacePath}` : '',
-    swarm.instructions ? `\nZusätzliche Anweisungen:\n${swarm.instructions}` : '',
+    swarm.instructions ? `\nZusÃ¤tzliche Anweisungen:\n${swarm.instructions}` : '',
     '',
     `## Welle 1 Parallele Teilaufgaben (von AntiDottie bereits gestartet: ${waveSubtasks.length} Agenten)`,
     list,
     '',
     '## Koordinator-Regeln',
-    '1. AntiDottie hat diese parallelen Worker-Agenten BEREITS gestartet, überwacht sie automatisch, schließt/archiviert erledigte Subtask-Chats sauber und liefert dir den gesammelten Wellen-Bericht inklusive Transkript-Pfaden.',
-    '2. Starte jetzt KEINE eigenen Subagenten oder doppelte Worker — definiere kurz die Abnahmekriterien für das ToDo-Ziel und warte auf den Welle-1-Bericht von AntiDottie.',
-    '3. Sobald der Wellen-Bericht eintrifft, prüfe die Ergebnisse kritisch gegen das ToDo-Ziel und beende deine Antwort mit dem im Bericht angeforderten `ad-swarm-decision`-Block.',
+    '1. AntiDottie hat diese parallelen Worker-Agenten BEREITS gestartet, Ã¼berwacht sie automatisch, schlieÃŸt/archiviert erledigte Subtask-Chats sauber und liefert dir den gesammelten Wellen-Bericht inklusive Transkript-Pfaden.',
+    '2. Starte jetzt KEINE eigenen Subagenten oder doppelte Worker â€” definiere kurz die Abnahmekriterien fÃ¼r das ToDo-Ziel und warte auf den Welle-1-Bericht von AntiDottie.',
+    '3. Sobald der Wellen-Bericht eintrifft, prÃ¼fe die Ergebnisse kritisch gegen das ToDo-Ziel und beende deine Antwort mit dem im Bericht angeforderten `ad-swarm-decision`-Block.',
   ].filter(Boolean).join('\n');
 }
 
@@ -224,14 +224,14 @@ function buildWorkerPrompt(swarm, waveNum, subtask, idx, total) {
     swarm.instructions ? `\nGemeinsame Vorgaben:\n${swarm.instructions}` : '',
     '',
     `## DEINE Teilaufgabe: ${subtask.title}`,
-    subtask.scope ? `Zuständigkeit / Bereich: ${subtask.scope}` : '',
+    subtask.scope ? `ZustÃ¤ndigkeit / Bereich: ${subtask.scope}` : '',
     subtask.prompt,
     subtask.deliverable ? `\nErwartetes Ergebnis: ${subtask.deliverable}` : '',
     '',
     '## Abschlussregeln',
     '- Arbeite strikt in deinem Bereich, um Konflikte mit parallelen Geschwister-Agenten zu vermeiden.',
     '- Hinterlasse am Ende KEINE offenen Hintergrund-Tasks oder Timer.',
-    '- Beende mit einer klaren, faktischen Abschluss-Zusammenfassung (geänderte Dateien, ausgeführte Checks, exakte Ergebnisse, eventuelle Restlücken).',
+    '- Beende mit einer klaren, faktischen Abschluss-Zusammenfassung (geÃ¤nderte Dateien, ausgefÃ¼hrte Checks, exakte Ergebnisse, eventuelle RestlÃ¼cken).',
   ].filter(Boolean).join('\n');
 }
 
@@ -242,7 +242,7 @@ function buildWaveReportMessage(swarm, waveRec) {
     const archTag = w.archived ? (isEn() ? 'archived/closed' : 'archiviert/geschlossen') : (isEn() ? 'open' : 'offen');
     return [
       `### Worker ${i + 1}: ${w.title} (\`${w.id}\`)`,
-      `- Status: \`${w.status}\` · Chat: ${archTag} · Transcript: \`${tp}\``,
+      `- Status: \`${w.status}\` Â· Chat: ${archTag} Â· Transcript: \`${tp}\``,
       `- Scope: ${w.scope || '-'}`,
       `- Result summary: ${ex}`,
     ].join('\n');
@@ -251,7 +251,7 @@ function buildWaveReportMessage(swarm, waveRec) {
   const canMore = waveRec.wave < swarm.maxWaves;
   if (isEn()) {
     return [
-      `## AntiDottie Swarm — Wave ${waveRec.wave}/${swarm.maxWaves} Results Collected`,
+      `## AntiDottie Swarm â€” Wave ${waveRec.wave}/${swarm.maxWaves} Results Collected`,
       `All ${waveRec.workers.length} parallel subtask(s) in Wave ${waveRec.wave} have finished${swarm.autoArchiveWorkers ? ' and were closed/archived from active chats' : ''}.`,
       '',
       lines,
@@ -260,7 +260,7 @@ function buildWaveReportMessage(swarm, waveRec) {
       '1. Inspect/verify the worker outputs (and read any worker transcript or workspace files if needed) against the Master ToDo Target.',
       canMore
         ? `2. Decide whether the ToDo Target is 100% DONE or if AntiDottie should automatically spawn Wave ${waveRec.wave + 1} (up to ${swarm.maxParallel} parallel agents) to finish remaining items or fix issues.`
-        : '2. Maximum configured waves reached — summarize the final verified state cleanly.',
+        : '2. Maximum configured waves reached â€” summarize the final verified state cleanly.',
       '3. End your reply with this exact fenced block:',
       '```ad-swarm-decision',
       '{"done": true, "summary": "concise final status", "next_wave": []}',
@@ -271,22 +271,22 @@ function buildWaveReportMessage(swarm, waveRec) {
     ].filter(Boolean).join('\n');
   }
   return [
-    `## AntiDottie Swarm — Ergebnisse aus Welle ${waveRec.wave}/${swarm.maxWaves} eingesammelt`,
+    `## AntiDottie Swarm â€” Ergebnisse aus Welle ${waveRec.wave}/${swarm.maxWaves} eingesammelt`,
     `Alle ${waveRec.workers.length} parallelen Teilaufgaben aus Welle ${waveRec.wave} sind beendet${swarm.autoArchiveWorkers ? ' und wurden zur Entlastung der Task-Liste geschlossen/archiviert' : ''}.`,
     '',
     lines,
     '',
-    '## Nächster Schritt für dich (Haupt-Koordinator)',
-    '1. Prüfe/verifiziere die Ergebnisse gegen das Master-ToDo-Ziel (lies bei Bedarf die Transkripte oder prüfe die Dateien im Workspace direkt).',
+    '## NÃ¤chster Schritt fÃ¼r dich (Haupt-Koordinator)',
+    '1. PrÃ¼fe/verifiziere die Ergebnisse gegen das Master-ToDo-Ziel (lies bei Bedarf die Transkripte oder prÃ¼fe die Dateien im Workspace direkt).',
     canMore
-      ? `2. Entscheide, ob das ToDo-Ziel zu 100 % ERLEDIGT ist oder ob AntiDottie automatisch Welle ${waveRec.wave + 1} (bis zu ${swarm.maxParallel} parallele Agenten) für offene Punkte / Korrekturen starten soll.`
-      : '2. Maximale Wellenanzahl erreicht — fasse den endgültigen verifizierten Stand sauber zusammen.',
+      ? `2. Entscheide, ob das ToDo-Ziel zu 100 % ERLEDIGT ist oder ob AntiDottie automatisch Welle ${waveRec.wave + 1} (bis zu ${swarm.maxParallel} parallele Agenten) fÃ¼r offene Punkte / Korrekturen starten soll.`
+      : '2. Maximale Wellenanzahl erreicht â€” fasse den endgÃ¼ltigen verifizierten Stand sauber zusammen.',
     '3. Beende deine Antwort mit exakt diesem Codeblock:',
     '```ad-swarm-decision',
     '{"done": true, "summary": "kurzer Endstatus", "next_wave": []}',
     '```',
     canMore
-      ? 'Falls eine weitere Welle nötig ist, setze `"done": false` und fülle `"next_wave": [{"title": "...", "scope": "...", "prompt": "...", "deliverable": "..."}]`.'
+      ? 'Falls eine weitere Welle nÃ¶tig ist, setze `"done": false` und fÃ¼lle `"next_wave": [{"title": "...", "scope": "...", "prompt": "...", "deliverable": "..."}]`.'
       : '',
   ].filter(Boolean).join('\n');
 }
@@ -332,7 +332,7 @@ async function decideFromProse(swarm, lastText) {
   const ep = ctx?.getModelEndpoint?.();
   if (ep?.host && ep?.port) {
     try {
-      const model = await probeLocalModel(ep.host, ep.port, 2500, ep.cloudFallback || null);
+      const model = await probeLocalModel(ep.host, ep.port, 2500, ep.cloudFallback || null, { localEnabled: ep.localEnabled !== false });
       if (model?.enabled) {
         const user = [
           `Main coordinator reply after Swarm Wave ${swarm.wave}:`,
@@ -343,7 +343,7 @@ async function decideFromProse(swarm, lastText) {
         const raw = await chatLocal(model, [
           { role: 'system', content: 'Output JSON only: {"done":boolean,"summary":string,"next_wave":[{"title","scope","prompt","deliverable"}]}' },
           { role: 'user', content: user },
-        ], { maxTokens: 900 });
+        ], { maxTokens: 32768 });
         const d = parseMainDecision(raw, swarm.maxParallel);
         if (d) return d;
       }
@@ -634,7 +634,7 @@ export async function launchNextWave(swarmId, customSubtasks = null) {
   if (!sw) throw new Error(L('Swarm nicht gefunden.', 'Swarm not found.'));
   if (sw.wave >= 10) throw new Error(L('Maximale Wellenanzahl (10) erreicht.', 'Maximum waves (10) reached.'));
   if (!['awaiting_wave', 'done', 'stopped'].includes(sw.status)) {
-    throw new Error(L('Swarm führt bereits eine aktive Welle aus.', 'Swarm is already executing an active wave.'));
+    throw new Error(L('Swarm fÃ¼hrt bereits eine aktive Welle aus.', 'Swarm is already executing an active wave.'));
   }
   const subs = Array.isArray(customSubtasks) && customSubtasks.length
     ? sanitizeSubtasks(customSubtasks, sw.maxParallel, sw.goal)
@@ -689,6 +689,24 @@ export function deleteSwarm(swarmId) {
 
 export function getSwarmById(swarmId) {
   return swarmState.swarms.find((x) => x.id === swarmId) || null;
+}
+
+export function rebindMainTask(oldTaskId, newTaskId, newTitle = '') {
+  const oldClean = String(oldTaskId || '').trim();
+  const newClean = String(newTaskId || '').trim();
+  if (!oldClean || !newClean || oldClean === newClean) return 0;
+  let updated = 0;
+  for (const sw of swarmState.swarms) {
+    if (sw.mainTaskId === oldClean) {
+      sw.previousMainTaskIds = [...new Set([...(Array.isArray(sw.previousMainTaskIds) ? sw.previousMainTaskIds : []), oldClean])];
+      sw.mainTaskId = newClean;
+      if (newTitle) sw.mainTaskTitle = newTitle;
+      sw.updatedAt = nowIso();
+      updated += 1;
+    }
+  }
+  if (updated > 0) saveSwarms();
+  return updated;
 }
 
 export function getSwarmsView() {

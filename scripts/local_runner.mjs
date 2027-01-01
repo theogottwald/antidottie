@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
-import { loadLlmConfig, normalizeBaseUrl, probeLocalModel } from '../sidecars/antidottie/local_model.mjs';
+import { loadLlmConfig, normalizeBaseUrl, probeLocalModel, reasoningPayloadForLevel, capByModelId, normalizeReasoningLevel } from '../sidecars/antidottie/local_model.mjs';
 import * as agClient from './ag_client.mjs';
 import { TaskStore } from './task_store.mjs';
 
@@ -34,15 +34,22 @@ function resolveHostPortFromCfg(dataDir, hostOverride, portOverride) {
   ).trim();
   const portRaw = portOverride ?? (envPort ? Number.parseInt(envPort, 10) : fileCfg.port);
   const port = Number.isInteger(portRaw) && portRaw >= 1 && portRaw <= 65535 ? portRaw : 8080;
-  return { host, port, cloudFallback: fileCfg.cloudFallback };
+  return { host, port, localEnabled: fileCfg.localEnabled !== false, fallbacks: fileCfg.fallbacks, cloudFallback: fileCfg.fallbacks };
 }
 
 export async function probeStatusDict({ dataDir, host = undefined, port = undefined, timeoutMs = 2500 } = {}) {
   const cfg = resolveHostPortFromCfg(dataDir, host, port);
-  const status = await probeLocalModel(cfg.host, cfg.port, timeoutMs, cfg.cloudFallback);
+  const status = await probeLocalModel(cfg.host, cfg.port, timeoutMs, cfg.cloudFallback, { localEnabled: cfg.localEnabled !== false });
   const safe = { ...status };
   delete safe.api_key;
   return safe;
+}
+
+function reasoningFieldsFor(info) {
+  return reasoningPayloadForLevel(
+    normalizeReasoningLevel(info.reasoning_level || info.reasoningLevel),
+    info.caps || capByModelId(info.model_id, info.base_url),
+  ).payload;
 }
 
 function postChatCompletions(modelStatus, payload, { timeoutMs = 180000, signal = null } = {}) {
@@ -111,7 +118,13 @@ function postChatCompletions(modelStatus, payload, { timeoutMs = 180000, signal 
       cleanup();
       if (settled) return;
       settled = true;
-      req.destroy(new Error(`Zeitueberschreitung nach ${Math.round(timeoutMs / 1000)} s`));
+      // Reject directly: req.destroy() would only surface through the 'error'
+      // handler, which the settled guard above would now swallow, leaving
+      // the Promise pending forever (CONFIRMED-P1 timeout hang).
+      const err = new Error(`Zeitueberschreitung nach ${Math.round(timeoutMs / 1000)} s`);
+      err.name = 'TimeoutError';
+      req.destroy(err);
+      reject(err);
     });
     req.on('error', (err) => {
       cleanup();
@@ -131,12 +144,12 @@ export async function askLocalLlm({
   host = undefined,
   port = undefined,
   temperature = 0.2,
-  maxTokens = 4096,
+  maxTokens = 32768,
   timeoutMs = 180000,
   signal = null,
 } = {}) {
   const cfg = resolveHostPortFromCfg(dataDir, host, port);
-  const info = await probeLocalModel(cfg.host, cfg.port, 3000, cfg.cloudFallback);
+  const info = await probeLocalModel(cfg.host, cfg.port, 3000, cfg.cloudFallback, { localEnabled: cfg.localEnabled !== false });
   if (!info.enabled) {
     const safe = { ...info };
     delete safe.api_key;
@@ -157,8 +170,9 @@ export async function askLocalLlm({
         model: info.model_id,
         messages,
         temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0.2,
-        max_tokens: maxTokens,
+        max_tokens: Math.max(32768, Number(maxTokens) || 32768),
         stream: false,
+        ...reasoningFieldsFor(info),
       },
       { timeoutMs, signal }
     );
@@ -529,13 +543,13 @@ export async function runAgentTask({
   includeTaskTools = false,
   extraSystemInstructions = '',
   temperature = 0.2,
-  maxTokens = 4096,
+  maxTokens = 32768,
   timeoutMs = 180000,
   signal = null,
   onProgress = null,
 } = {}) {
   const cfg = resolveHostPortFromCfg(dataDir, host, port);
-  const info = await probeLocalModel(cfg.host, cfg.port, 3000, cfg.cloudFallback);
+  const info = await probeLocalModel(cfg.host, cfg.port, 3000, cfg.cloudFallback, { localEnabled: cfg.localEnabled !== false });
   if (!info.enabled) {
     const safe = { ...info };
     delete safe.api_key;
@@ -573,12 +587,14 @@ export async function runAgentTask({
     if (signal?.aborted) {
       throw new Error('Abgebrochen durch Benutzer');
     }
+    const effectiveMaxTokens = Math.max(32768, Number(maxTokens) || 32768);
     const payload = {
       model: info.model_id,
       messages,
       temperature,
-      max_tokens: maxTokens,
+      max_tokens: effectiveMaxTokens,
       stream: false,
+      ...reasoningFieldsFor(info),
     };
     if (useTools && specs.length) {
       payload.tools = specs;
@@ -600,7 +616,7 @@ export async function runAgentTask({
           };
         } catch {}
       }
-      const retryPayload = { model: info.model_id, messages, temperature, max_tokens: maxTokens, stream: false };
+      const retryPayload = { model: info.model_id, messages, temperature, max_tokens: effectiveMaxTokens, stream: false, ...reasoningFieldsFor(info) };
       resp = await postChatCompletions(info, retryPayload, { timeoutMs, signal });
       baseUrl = resp.baseUrl;
     }
