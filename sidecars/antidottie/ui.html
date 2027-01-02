@@ -369,6 +369,7 @@
           <button type="button" data-lang="en">EN</button>
         </div>
         <a class="btn btn-sm" id="btn-help-docs" href="https://smart-ai-robot.com/ge/software/antidottie/supervisor.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📖 Help</a>
+        <button type="button" class="btn btn-sm" id="btn-header-update">⬆ Update</button>
         <button type="button" class="btn btn-sm" id="btn-about">ℹ About AntiDottie</button>
         <button type="button" class="btn btn-sm" id="btn-llm-cfg">⚙ Port / Cloud</button>
         <button type="button" class="btn btn-sm" id="btn-refresh">⟳ Refresh</button>
@@ -385,7 +386,7 @@
               <circle cx="64" cy="64" r="14" fill="#4ade80"/>
             </svg>
             <h2 class="card-title" id="about-title" style="margin:0;">AntiDottie</h2>
-            <span class="stat" id="about-ver-pill" style="padding:2px 8px;font-size:11px;">v1.2.20</span>
+            <span class="stat" id="about-ver-pill" style="padding:2px 8px;font-size:11px;">v1.2.21</span>
           </div>
           <button type="button" class="btn btn-sm" id="btn-about-close" aria-label="Close">✕</button>
         </div>
@@ -404,9 +405,10 @@
           </div>
           <div class="muted" id="upd-privacy-note" style="font-size:12px;margin-bottom:8px;"></div>
           <div class="actions-bar" style="margin-top:0;">
-            <button type="button" class="btn btn-sm btn-primary" id="btn-check-update">🔄 Check for updates</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-check-update">🔄 Check GitHub</button>
+            <button type="button" class="btn btn-sm btn-primary hidden" id="btn-install-update">⚡ Install verified update</button>
             <a class="btn btn-sm" id="btn-open-update-site" href="https://smart-ai-robot.com/ge/software/antidottie/index.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🌐 Open website</a>
-            <a class="btn btn-sm btn-primary hidden" id="btn-download-update" href="https://smart-ai-robot.com/download-counter.php?product=antidottie&amp;download=1" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">⬇ Download latest ZIP</a>
+            <a class="btn btn-sm hidden" id="btn-download-update" href="https://github.com/theogottwald/antidottie/releases/latest" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">⬇ Download ZIP</a>
           </div>
           <div id="upd-status" class="muted" style="margin-top:8px;font-size:12.5px;line-height:1.45;"></div>
         </div>
@@ -1190,19 +1192,26 @@
         logTitle: 'Supervision Activity Log', logDesc: 'Everything AntiDottie observed and did in your Antigravity tasks — newest first.',
         logEmpty: 'No events yet. Check tasks in “Antigravity Tasks” to start watching.',
         errPrefix: 'Error: ', connErrPrefix: 'Connection error: ',
-        btnHelpDocs: '📖 Help', btnAbout: 'ℹ About AntiDottie',
+        btnHelpDocs: '📖 Help', btnHeaderUpdate: '⬆ Update', btnAbout: 'ℹ About AntiDottie',
         aboutTitle: 'About AntiDottie',
         aboutDesc: '100% Freeware — Portable local AI Project Manager, Antigravity Task Supervisor, 512K Context Monitor, and Multi-Wave Agent Swarm Plugin.',
         aboutImprintHtml: '<strong>Theo Gottwald · SindByte Software</strong><br>Herrenstr. 11 · 76706 Dettenheim · Germany<br>Phone: <a href="tel:+4972479851112" style="color:#93c5fd;">+49 7247 9851112</a> · Email: <a href="mailto:info@it-berater.org" style="color:#93c5fd;">info@it-berater.org</a>',
         aboutLinkProduct: '🌐 AntiDottie Website', aboutLinkHome: '🏠 smart-ai-robot.com', aboutLinkDocs: '📖 Feature Handbook', aboutLinkContribute: '🤝 Contribute on GitHub',
-        updBoxTitle: '⬆ Updates & Version Check',
-        updPrivacyNote: 'Checks https://smart-ai-robot.com only when you click — zero automatic background requests.',
-        btnCheckUpdate: '🔄 Check for updates', btnCheckUpdateBusy: 'Checking…',
-        btnOpenUpdateSite: '🌐 Open website', btnDownloadUpdate: '⬇ Download latest ZIP',
-        updUpToDate: (v, d) => `✓ You are running the latest version (v${v}${d ? ` · ${d}` : ''}).`,
+        updBoxTitle: '⬆ GitHub Auto-Update (Ed25519 Verified)',
+        updPrivacyNote: 'Checks github.com/theogottwald/antidottie only when you click — zero automatic background requests. 1-click installs strictly require a valid offline Ed25519 signature + SHA-256 checksum; your data/ and settings stay untouched.',
+        btnCheckUpdate: '🔄 Check GitHub', btnCheckUpdateBusy: 'Checking…',
+        btnInstallUpdate: '⚡ Install verified update', btnInstallUpdateBusy: 'Verifying & installing…',
+        btnOpenUpdateSite: '🌐 Open website', btnDownloadUpdate: '⬇ Manual ZIP',
+        updUpToDate: (v, d, fp) => `✓ You are running the latest version (v${v}${d ? ` · ${d}` : ''})${fp ? ` · Ed25519 key ${fp}` : ''}.`,
         updAvailable: (cur, lat, sz, d) => `⬆ Update available: v${lat}${sz ? ` (${sz})` : ''}${d ? ` · ${d}` : ''} — you are on v${cur}.`,
-        updNotesHint: 'Extract the ZIP over your AntiDottie folder (your data/ folder stays untouched) and run install_antigravity_plugin.bat.',
-        updErr: (e) => `Update check failed: ${e}`,
+        updSignedReady: (fp) => `🔒 Signed GitHub release detected (Ed25519 key ${fp}). Click “Install verified update” to verify signature + SHA-256 and update automatically.`,
+        updUnsignedWarn: '⚠ This release has no Ed25519 signature file (SHA256.txt.sig) — automatic 1-click install is blocked for your safety. Download manually if desired.',
+        updConfirmTitle: 'Install Verified AntiDottie Update?',
+        updConfirmMsg: (cur, lat) => `Upgrade AntiDottie from v${cur} to v${lat} from github.com/theogottwald/antidottie?\n\n• Ed25519 offline signature & SHA-256 will be verified before any file is touched.\n• Your data/ folder and runtime_config.json remain untouched.\n• AntiDottie will restart cleanly after installation.`,
+        updInstallSuccess: (lat, n, fp) => `✓ Updated to v${lat} (${n} files, Ed25519 key ${fp} verified). Restarting AntiDottie…`,
+        updInstallDoneReload: '✓ Update active — reloading AntiDottie UI…',
+        updNotesHint: 'Or download manually: extract the ZIP over your AntiDottie folder (your data/ folder stays untouched) and run install_antigravity_plugin.bat.',
+        updErr: (e) => `Update failed: ${e}`,
         helpTips: {
           'port-cloud': 'Configure local Port 8080 (Basalt, LM Studio, Ollama) and an optional Cloud Fallback when offline. Click ? for full guide.',
           'context-monitor': 'Shows live token usage (512K Compaction Limit vs 1.05M Native Window) and triggers non-interrupting Smart Compaction (multi-stage Gemini handoff rollover). Click ? for full guide.',
@@ -1469,19 +1478,26 @@
         logTitle: 'Protokoll der Überwachung', logDesc: 'Was AntiDottie in deinen Antigravity-Tasks beobachtet und getan hat – neueste zuerst.',
         logEmpty: 'Noch keine Ereignisse. Markiere oben Tasks zum Beobachten.',
         errPrefix: 'Fehler: ', connErrPrefix: 'Verbindungsfehler: ',
-        btnHelpDocs: '📖 Hilfe', btnAbout: 'ℹ Über AntiDottie',
+        btnHelpDocs: '📖 Hilfe', btnHeaderUpdate: '⬆ Update', btnAbout: 'ℹ Über AntiDottie',
         aboutTitle: 'Über AntiDottie',
         aboutDesc: '100 % Freeware — Portabler lokaler KI-Projektmanager, Antigravity-Task-Supervisor, 512K-Kontext-Monitor & Multi-Wave Agent Swarm Plugin.',
         aboutImprintHtml: '<strong>Theo Gottwald · SindByte Software</strong><br>Herrenstr. 11 · 76706 Dettenheim · Deutschland<br>Telefon: <a href="tel:+4972479851112" style="color:#93c5fd;">+49 7247 9851112</a> · E-Mail: <a href="mailto:info@it-berater.org" style="color:#93c5fd;">info@it-berater.org</a>',
         aboutLinkProduct: '🌐 AntiDottie-Website', aboutLinkHome: '🏠 smart-ai-robot.com', aboutLinkDocs: '📖 Funktions-Handbuch', aboutLinkContribute: '🤝 Mitwirken (GitHub)',
-        updBoxTitle: '⬆ Updates & Versionsprüfung',
-        updPrivacyNote: 'Prüft https://smart-ai-robot.com erst nach Klick – kein automatisches Nach-Hause-Telefonieren.',
-        btnCheckUpdate: '🔄 Auf Updates prüfen', btnCheckUpdateBusy: 'Prüfe…',
-        btnOpenUpdateSite: '🌐 Website öffnen', btnDownloadUpdate: '⬇ Aktuelles ZIP laden',
-        updUpToDate: (v, d) => `✓ Du nutzt bereits die aktuellste Version (v${v}${d ? ` · ${d}` : ''}).`,
+        updBoxTitle: '⬆ GitHub Auto-Update (Ed25519-signiert)',
+        updPrivacyNote: 'Prüft github.com/theogottwald/antidottie erst nach Klick – kein automatisches Nach-Hause-Telefonieren. Die 1-Klick-Installation verlangt zwingend eine gültige Offline-Ed25519-Signatur + SHA-256; dein data/-Ordner & Einstellungen bleiben erhalten.',
+        btnCheckUpdate: '🔄 GitHub prüfen', btnCheckUpdateBusy: 'Prüfe…',
+        btnInstallUpdate: '⚡ Signiertes Update installieren', btnInstallUpdateBusy: 'Prüfe Signatur & installiere…',
+        btnOpenUpdateSite: '🌐 Website öffnen', btnDownloadUpdate: '⬇ Manuelles ZIP',
+        updUpToDate: (v, d, fp) => `✓ Du nutzt bereits die aktuellste Version (v${v}${d ? ` · ${d}` : ''})${fp ? ` · Ed25519-Key ${fp}` : ''}.`,
         updAvailable: (cur, lat, sz, d) => `⬆ Update verfügbar: v${lat}${sz ? ` (${sz})` : ''}${d ? ` · ${d}` : ''} — installiert ist v${cur}.`,
-        updNotesHint: 'ZIP in deinen AntiDottie-Ordner entpacken (dein data/-Ordner bleibt erhalten) und install_antigravity_plugin.bat ausführen.',
-        updErr: (e) => `Update-Prüfung fehlgeschlagen: ${e}`,
+        updSignedReady: (fp) => `🔒 Signiertes GitHub-Release gefunden (Ed25519-Key ${fp}). Klicke „Signiertes Update installieren“ für automatische Prüfung & Installation.`,
+        updUnsignedWarn: '⚠ Dieses Release hat keine Ed25519-Signatur (SHA256.txt.sig) – automatische Installation aus Sicherheitsgründen gesperrt. Bei Bedarf manuell laden.',
+        updConfirmTitle: 'Signiertes AntiDottie-Update installieren?',
+        updConfirmMsg: (cur, lat) => `AntiDottie von v${cur} auf v${lat} von github.com/theogottwald/antidottie aktualisieren?\n\n• Offline-Ed25519-Signatur & SHA-256 werden vor jeder Dateiänderung geprüft.\n• Dein data/-Ordner und runtime_config.json bleiben unberührt.\n• AntiDottie startet nach der Installation sauber neu.`,
+        updInstallSuccess: (lat, n, fp) => `✓ Auf v${lat} aktualisiert (${n} Dateien, Ed25519-Key ${fp} verifiziert). Starte AntiDottie neu…`,
+        updInstallDoneReload: '✓ Update aktiv – lade AntiDottie-Oberfläche neu…',
+        updNotesHint: 'Oder manuell: ZIP in deinen AntiDottie-Ordner entpacken (data/ bleibt erhalten) und install_antigravity_plugin.bat ausführen.',
+        updErr: (e) => `Update fehlgeschlagen: ${e}`,
         helpTips: {
           'port-cloud': 'Lokalen Port 8080 (Basalt, LM Studio, Ollama) und optionalen Cloud-Fallback einrichten. Klicken für Details.',
           'context-monitor': 'Zeigt Live-Tokenverbrauch (512K-Limit vs. 1.05M) und startet unterbrechungsfreie Smart Compaction (mehrstufiger Gemini-Handoff-Rollover). Klicken für Details.',
@@ -1527,13 +1543,13 @@
     const EVENT_ICONS = { running: '🟢', stopped: '⏹', finished: '✅', nudge: '↻', compact: '🗜', discuss: '💬', advisor: '🤝', attention: '⚠️', message: '✉️', started: '➕', assigned: '📌', unassigned: '📤', settings: '⚙️', reset: '↺', error: '❌', 'comm-check': '🔗', archive: '📦', delete: '🗑', rename: '✎' };
 
     const els = {
-      btnHelpDocs: $('btn-help-docs'), btnAbout: $('btn-about'), aboutModal: $('about-modal'), btnAboutClose: $('btn-about-close'),
+      btnHelpDocs: $('btn-help-docs'), btnHeaderUpdate: $('btn-header-update'), btnAbout: $('btn-about'), aboutModal: $('about-modal'), btnAboutClose: $('btn-about-close'),
       actionModal: $('action-modal'), actionModalTitle: $('action-modal-title'), actionModalMsg: $('action-modal-msg'),
       actionModalInputWrap: $('action-modal-input-wrap'), actionModalInput: $('action-modal-input'),
       actionModalCancel: $('action-modal-cancel'), actionModalOk: $('action-modal-ok'), actionModalX: $('action-modal-x'),
       aboutVerPill: $('about-ver-pill'), aboutDesc: $('about-desc'), aboutImprint: $('about-imprint'),
       aboutLinkProduct: $('about-link-product'), aboutLinkHome: $('about-link-home'), aboutLinkDocs: $('about-link-docs'), aboutLinkContribute: $('about-link-contribute'),
-      btnCheckUpdate: $('btn-check-update'), btnOpenUpdateSite: $('btn-open-update-site'), btnDownloadUpdate: $('btn-download-update'), updStatus: $('upd-status'),
+      btnCheckUpdate: $('btn-check-update'), btnInstallUpdate: $('btn-install-update'), btnOpenUpdateSite: $('btn-open-update-site'), btnDownloadUpdate: $('btn-download-update'), updStatus: $('upd-status'),
       btnLlmCfg: $('btn-llm-cfg'), llmCfgPanel: $('llm-cfg-panel'), llmHost: $('llm-host'), llmPort: $('llm-port'),
       llmFallbacksBox: $('llm-fallbacks-box'), llmFallbacksList: $('llm-fallbacks-list'),
   llmLocalEnabled: $('llm-local-enabled'),
@@ -1711,9 +1727,10 @@
       $('brand-sub').textContent = t.brandSub(currentState?.config?.port || 8080, currentState?.model?.source === 'cloud');
       const prodBase = `https://smart-ai-robot.com/${lang === 'de' ? 'ge' : 'en'}/software/antidottie/`;
       els.btnHelpDocs.textContent = t.btnHelpDocs; els.btnHelpDocs.href = `${prodBase}supervisor.html`;
+      if (els.btnHeaderUpdate) els.btnHeaderUpdate.textContent = t.btnHeaderUpdate;
       els.btnAbout.textContent = t.btnAbout;
       $('about-title').textContent = t.aboutTitle;
-      els.aboutVerPill.textContent = 'v' + (currentState?.appVersion || '1.2.20');
+      els.aboutVerPill.textContent = 'v' + (currentState?.appVersion || '1.2.21');
       els.aboutDesc.textContent = t.aboutDesc;
       els.aboutImprint.innerHTML = t.aboutImprintHtml;
       els.aboutLinkProduct.textContent = t.aboutLinkProduct; els.aboutLinkProduct.href = `${prodBase}index.html`;
@@ -1724,6 +1741,7 @@
       $('upd-box-title').textContent = t.updBoxTitle;
       $('upd-privacy-note').textContent = t.updPrivacyNote;
       els.btnCheckUpdate.textContent = t.btnCheckUpdate;
+      if (els.btnInstallUpdate) els.btnInstallUpdate.textContent = t.btnInstallUpdate;
       els.btnOpenUpdateSite.textContent = t.btnOpenUpdateSite; els.btnOpenUpdateSite.href = `${prodBase}index.html`;
       els.btnDownloadUpdate.textContent = t.btnDownloadUpdate;
       document.querySelectorAll('a.help-q[data-help-anchor]').forEach((a) => {
@@ -3095,38 +3113,49 @@
       }
     });
 
-    // About AntiDottie & opt-in Update check events
+    // About AntiDottie & opt-in Ed25519-verified GitHub Update events
+    let lastCheckedUpdate = null;
     const closeAboutModal = () => els.aboutModal.classList.add('hidden');
     els.btnAbout.addEventListener('click', () => { els.aboutModal.classList.remove('hidden'); });
     els.btnAboutClose.addEventListener('click', closeAboutModal);
     els.aboutModal.addEventListener('click', (e) => { if (e.target === els.aboutModal) closeAboutModal(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !els.aboutModal.classList.contains('hidden')) closeAboutModal(); });
-    els.btnCheckUpdate.addEventListener('click', async () => {
+
+    async function runUpdateCheck() {
       const t = T();
       els.btnCheckUpdate.disabled = true;
       els.btnCheckUpdate.textContent = t.btnCheckUpdateBusy;
       els.updStatus.style.color = 'var(--ad-muted)';
       els.updStatus.textContent = t.btnCheckUpdateBusy;
       els.btnDownloadUpdate.classList.add('hidden');
+      if (els.btnInstallUpdate) els.btnInstallUpdate.classList.add('hidden');
+      lastCheckedUpdate = null;
       try {
         const res = await apiFetch('/api/update/check', { method: 'GET' });
         const d = await res.json();
         if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+        lastCheckedUpdate = d;
         const fmtKb = d.sizeBytes ? (lang === 'de' ? `${(d.sizeBytes / 1024).toFixed(1).replace('.', ',')} KB` : `${(d.sizeBytes / 1024).toFixed(1)} KB`) : '';
         const prodUrl = lang === 'de' ? (d.pageUrlDe || els.btnOpenUpdateSite.href) : (d.pageUrlEn || els.btnOpenUpdateSite.href);
         els.btnOpenUpdateSite.href = prodUrl;
         if (d.updateAvailable) {
           els.updStatus.style.color = '#fde68a';
           const notes = lang === 'de' ? (d.notesDe || '') : (d.notesEn || '');
+          const secLine = d.installable
+            ? `<div style="margin-top:5px;color:#86efac;font-size:12px;">${esc(t.updSignedReady(d.publicKeyFingerprint || ''))}</div>`
+            : `<div style="margin-top:5px;color:#fca5a5;font-size:12px;">${esc(t.updUnsignedWarn)}</div>`;
           els.updStatus.innerHTML = `<strong>${esc(t.updAvailable(d.currentVersion, d.latestVersion, fmtKb, d.date))}</strong>` +
-            (notes ? `<div style="margin-top:4px;color:var(--ad-text-soft);">${esc(notes)}</div>` : '') +
-            `<div style="margin-top:4px;color:var(--ad-muted);font-size:11.5px;">${esc(t.updNotesHint)}</div>` +
-            (d.sha256 ? `<div style="margin-top:3px;font-family:var(--ad-mono);font-size:11px;color:#93c5fd;">SHA-256: ${esc(d.sha256)}</div>` : '');
-          els.btnDownloadUpdate.href = d.downloadUrl || els.btnDownloadUpdate.href;
+            secLine +
+            (notes ? `<div style="margin-top:4px;color:var(--ad-text-soft);white-space:pre-line;">${esc(notes)}</div>` : '') +
+            `<div style="margin-top:4px;color:var(--ad-muted);font-size:11.5px;">${esc(t.updNotesHint)}</div>`;
+          els.btnDownloadUpdate.href = d.releaseUrl || d.downloadUrl || els.btnDownloadUpdate.href;
           els.btnDownloadUpdate.classList.remove('hidden');
+          if (els.btnInstallUpdate && d.installable) {
+            els.btnInstallUpdate.classList.remove('hidden');
+          }
         } else {
           els.updStatus.style.color = '#86efac';
-          els.updStatus.textContent = t.updUpToDate(d.latestVersion || d.currentVersion, d.date);
+          els.updStatus.textContent = t.updUpToDate(d.latestVersion || d.currentVersion, d.date, d.publicKeyFingerprint || '');
         }
       } catch (err) {
         els.updStatus.style.color = '#fca5a5';
@@ -3135,7 +3164,79 @@
         els.btnCheckUpdate.disabled = false;
         els.btnCheckUpdate.textContent = T().btnCheckUpdate;
       }
-    });
+    }
+
+    async function runInstallUpdate() {
+      const t = T();
+      const cur = lastCheckedUpdate?.currentVersion || currentState?.appVersion || '';
+      const lat = lastCheckedUpdate?.latestVersion || 'latest';
+      const ok = await showConfirmDialog(t.updConfirmTitle, t.updConfirmMsg(cur, lat), {
+        okText: t.btnInstallUpdate,
+      });
+      if (!ok) return;
+      els.btnCheckUpdate.disabled = true;
+      if (els.btnInstallUpdate) {
+        els.btnInstallUpdate.disabled = true;
+        els.btnInstallUpdate.textContent = t.btnInstallUpdateBusy;
+      }
+      els.updStatus.style.color = '#93c5fd';
+      els.updStatus.textContent = t.btnInstallUpdateBusy;
+      try {
+        const res = await apiFetch('/api/update/apply', {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        const d = await res.json();
+        if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+        if (d.upToDate) {
+          els.updStatus.style.color = '#86efac';
+          els.updStatus.textContent = t.updUpToDate(d.toVersion || cur, '', d.publicKeyFingerprint || '');
+          if (els.btnInstallUpdate) els.btnInstallUpdate.classList.add('hidden');
+          return;
+        }
+        els.updStatus.style.color = '#86efac';
+        els.updStatus.innerHTML = `<strong>${esc(t.updInstallSuccess(d.toVersion, d.filesUpdated || 0, d.publicKeyFingerprint || ''))}</strong>` +
+          (d.sha256 ? `<div style="margin-top:3px;font-family:var(--ad-mono);font-size:11px;color:#93c5fd;">SHA-256: ${esc(d.sha256)}</div>` : '');
+        if (els.btnInstallUpdate) els.btnInstallUpdate.classList.add('hidden');
+        // Poll until the restarted sidecar answers with the updated version, then reload UI.
+        let attempts = 0;
+        const pollRestart = async () => {
+          attempts += 1;
+          try {
+            const sr = await apiFetch('/api/state', { method: 'GET' });
+            if (sr.ok) {
+              const st = await sr.json();
+              if (st?.appVersion === d.toVersion || (st?.uiVersion && st.uiVersion !== UI_VERSION)) {
+                els.updStatus.textContent = T().updInstallDoneReload;
+                setTimeout(hardReload, 400);
+                return;
+              }
+            }
+          } catch {}
+          if (attempts < 20) setTimeout(pollRestart, 900);
+          else setTimeout(hardReload, 500);
+        };
+        setTimeout(pollRestart, 1200);
+      } catch (err) {
+        els.updStatus.style.color = '#fca5a5';
+        els.updStatus.textContent = t.updErr(err?.message || err);
+      } finally {
+        els.btnCheckUpdate.disabled = false;
+        if (els.btnInstallUpdate) {
+          els.btnInstallUpdate.disabled = false;
+          els.btnInstallUpdate.textContent = T().btnInstallUpdate;
+        }
+      }
+    }
+
+    if (els.btnHeaderUpdate) {
+      els.btnHeaderUpdate.addEventListener('click', () => {
+        els.aboutModal.classList.remove('hidden');
+        runUpdateCheck();
+      });
+    }
+    els.btnCheckUpdate.addEventListener('click', runUpdateCheck);
+    if (els.btnInstallUpdate) els.btnInstallUpdate.addEventListener('click', runInstallUpdate);
 
     // Port & Cloud Fallback settings events
     let fbDrafts = [];

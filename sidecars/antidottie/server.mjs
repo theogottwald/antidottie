@@ -13,6 +13,7 @@ import { classifyUiIntent, planAntiDottieCommand, suggestAttentionReplies } from
 import { loadFolderHistory, optimizeTaskPrompt, recordFolderHistory } from './prompt_optimizer.mjs';
 import * as supervisor from './supervisor.mjs';
 import * as ag from './ag_bridge.mjs';
+import { applyUpdate, checkForUpdate } from './updater.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = resolvePluginRoot(import.meta.url);
@@ -86,81 +87,33 @@ function readAppVersion() {
   return readPluginVersion(PLUGIN_ROOT);
 }
 
-function compareSemver(a, b) {
-  const parse = (v) => String(v || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
-  const pa = parse(a);
-  const pb = parse(b);
-  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i += 1) {
-    const da = pa[i] || 0;
-    const db = pb[i] || 0;
-    if (da > db) return 1;
-    if (da < db) return -1;
-  }
-  return 0;
-}
-
-function fetchHttps(urlStr, { timeoutMs = 12000, maxRedirects = 3, allowHost = 'smart-ai-robot.com' } = {}) {
-  return new Promise((resolve, reject) => {
-    let url;
-    try {
-      url = new URL(urlStr);
-    } catch {
-      reject(new Error('UngÃ¼ltige Update-URL.'));
-      return;
-    }
-    const host = url.hostname.toLowerCase();
-    if (url.protocol !== 'https:' || (host !== allowHost && host !== `www.${allowHost}`)) {
-      reject(new Error(`Nicht erlaubter Update-Host: ${url.hostname}`));
-      return;
-    }
-    const req = https.get(url, { timeout: timeoutMs, headers: { 'User-Agent': 'AntiDottie-UpdateCheck/1.0' } }, (res) => {
-      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && maxRedirects > 0) {
-        res.resume();
-        const nextUrl = new URL(res.headers.location, url).toString();
-        fetchHttps(nextUrl, { timeoutMs, maxRedirects: maxRedirects - 1, allowHost }).then(resolve, reject);
-        return;
-      }
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, buffer: Buffer.concat(chunks) }));
-    });
-    req.on('timeout', () => req.destroy(new Error('ZeitÃ¼berschreitung beim Update-Check.')));
-    req.on('error', reject);
-  });
-}
-
 async function handleCheckUpdate() {
-  const cfg = loadRuntimeConfig();
-  const currentVersion = readAppVersion(cfg);
-  const manifestUrl = 'https://smart-ai-robot.com/downloads/antidottie/latest.json';
-  const res = await fetchHttps(manifestUrl, { timeoutMs: 12000 });
-  if (res.status !== 200) {
-    throw new Error(`Update-Server antwortet mit HTTP ${res.status}.`);
+  const currentVersion = readAppVersion();
+  return checkForUpdate({ currentVersion });
+}
+
+async function handleApplyUpdate(payload = {}) {
+  if (payload && typeof payload === 'object') {
+    for (const forbidden of ['repo', 'repository', 'url', 'apiUrl', 'publicKey', 'publicKeyPem']) {
+      if (Object.prototype.hasOwnProperty.call(payload, forbidden)) {
+        throw new Error('Custom repository or key override is not permitted over HTTP.');
+      }
+    }
   }
-  let info = {};
-  try {
-    info = JSON.parse(res.buffer.toString('utf8'));
-  } catch {
-    throw new Error('UngÃ¼ltiges Update-Manifest (latest.json).');
-  }
-  const latestVersion = String(info.version || '').trim().replace(/^v/i, '');
-  if (!latestVersion) {
-    throw new Error('Update-Manifest enthÃ¤lt keine Versionsnummer.');
-  }
-  return {
-    ok: true,
+  const currentVersion = readAppVersion();
+  const res = await applyUpdate({
+    pluginRoot: PLUGIN_ROOT,
     currentVersion,
-    latestVersion,
-    updateAvailable: compareSemver(latestVersion, currentVersion) > 0,
-    date: String(info.date || ''),
-    sizeBytes: Number(info.sizeBytes || 0),
-    sha256: String(info.sha256 || ''),
-    notesDe: String(info.notesDe || ''),
-    notesEn: String(info.notesEn || ''),
-    pageUrlDe: String(info.pageUrlDe || 'https://smart-ai-robot.com/ge/software/antidottie/index.html'),
-    pageUrlEn: String(info.pageUrlEn || 'https://smart-ai-robot.com/en/software/antidottie/index.html'),
-    downloadUrl: String(info.downloadUrl || 'https://smart-ai-robot.com/download-counter.php?product=antidottie&download=1'),
-  };
+    force: Boolean(payload?.force),
+  });
+  if (res.updated) {
+    supervisor.prepareForRestart();
+    res.restarting = true;
+    setTimeout(() => {
+      process.exit(0);
+    }, 650);
+  }
+  return res;
 }
 
 function serializeJobs() {
@@ -586,6 +539,7 @@ async function agView(force = false, activeId = '', workspaces = []) {
 const routes = [
   ['GET', '/api/state', () => handleGetState()],
   ['GET', '/api/update/check', () => handleCheckUpdate()],
+  ['POST', '/api/update/apply', (d) => handleApplyUpdate(d)],
   ['POST', '/api/run', (d) => handleRunJob(d)],
   ['POST', '/api/jobs/cancel', (d) => handleCancelJob(d)],
   ['POST', '/api/jobs/clear', () => handleClearJobs()],

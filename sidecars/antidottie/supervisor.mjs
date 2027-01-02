@@ -3652,6 +3652,11 @@ export function stopSupervisor() {
   timers = [];
 }
 
+export function prepareForRestart() {
+  try { saveState(); } catch {}
+  try { writeSnapshot(); } catch {}
+}
+
 export const getSwarmsView = () => swarm.getSwarmsView();
 export const previewSwarmPlan = async ({ goal = '', maxParallel = 4, instructions = '', workspacePath = '' } = {}) => {
   const cleanGoal = String(goal || '').trim();

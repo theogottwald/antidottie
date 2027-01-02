@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "antidottie",
   "displayName": "AntiDottie",
-  "version": "1.2.20",
+  "version": "1.2.21",
   "description": "Adaptive AI-Driven Local Project Manager, AI Command & Control Bar (instant Enter execution, Undo & read-only file config import), Multi-Stage Gemini Smart Compaction, Optimized Prompt + Swarm Builder, 512K Context Monitor & Antigravity Task Supervisor with Ordered Multi-Fallback AI Server Chain (K2, Agnes AI, custom Cloud/Local ports).",
   "author": {
     "name": "Theo Gottwald Â· SindByte Software",
